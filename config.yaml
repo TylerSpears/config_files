@@ -29,7 +29,6 @@ dotfiles:
     actions:
     - pip-setup
     - nbdime-vcs-setup
-    - dsf-install
   d_git:
     src: git
     dst: ~/.git
@@ -45,13 +44,6 @@ dotfiles:
     - debian-setup
     - z-install
     - tmux-install
-  f_jrnl.yaml:
-    src: config/jrnl/jrnl.yaml
-    dst: ~/.config/jrnl/jrnl.yaml
-    link: nolink
-    actions:
-    - pip-setup
-    - debian-setup
   f_direnvrc:
     src: direnvrc
     dst: ~/.direnvrc
@@ -77,34 +69,6 @@ dotfiles:
     src: config/pycodestyle
     dst: ~/.config/pycodestyle
     link: nolink
-  f_flake8:
-    src: config/jupyterserver/flake8
-    dst: ~/.config/jupyterserver/flake8
-    link: nolink
-  f_jupyterserver_pycodestyle:
-    src: config/jupyterserver/pycodestyle
-    dst: ~/.config/jupyterserver/pycodestyle
-    link: nolink
-  d_matplotlib:
-    src: config/jupyterserver/matplotlib
-    dst: ~/.config/jupyterserver/matplotlib
-    link: nolink
-  d_user-settings:
-    src: config/jupyterserver/.jupyter/lab/user-settings
-    dst: ~/.config/jupyterserver/.jupyter/lab/user-settings
-    link: nolink
-  f_custom.css:
-    src: config/Zettlr/custom.css
-    dst: ~/.config/Zettlr/custom.css
-    link: nolink
-  f_tags.json:
-    src: config/Zettlr/tags.json
-    dst: ~/.config/Zettlr/tags.json
-    link: nolink
-  f_user.dic:
-    src: config/Zettlr/user.dic
-    dst: ~/.config/Zettlr/user.dic
-    link: nolink
 profiles:
   debian:
     actions:
@@ -120,19 +84,14 @@ profiles:
     - d_git
     - f_solarized.vim
     - f_bashrc
-    - f_jrnl.yaml
     - f_direnvrc
     - f_tmux.conf
     - f_bash_profile_public
     - f_config_flake8
     - f_pycodestyle
     - f_flake8
-    - f_jupyterserver_pycodestyle
     - d_matplotlib
     - d_user-settings
-    - f_custom.css
-    - f_tags.json
-    - f_user.dic
   debian_cuda:
     include:
     - debian

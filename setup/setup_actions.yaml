@@ -16,15 +16,6 @@ actions:
         --arg-file="{{@@ env['HOME'] @@}}/dotfiles/setup/pip_pkglist" \
         pip3 install --upgrade --quiet
 
-    dsf-install: |
-      if ! command -v diff-so-fancy ; then
-        echo "======= Installing diff-so-fancy ======="
-        wget \
-          https://raw.githubusercontent.com/so-fancy/diff-so-fancy/master/third_party/build_fatpack/diff-so-fancy \
-          --output-document {{@@ env['HOME'] @@}}/bin/diff-so-fancy
-        chmod +x {{@@ env['HOME']@@}}/bin/diff-so-fancy
-      fi
-
     rust-install: |
       if ! command -v cargo ; then
         echo "======= Installing rust ======="
