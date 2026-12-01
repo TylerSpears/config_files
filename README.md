@@ -7,35 +7,93 @@ Repository for my commonly-used configuration files, including dotfiles,
 
 Requirements:
 
-* unix shell (only tested on bash)
-* root privileges
+* bash
 * git
-* python3
-* pip3
+* curl or wget
+* a C compiler and linker (`cc`), for the `cargo install` builds
+* root (directly or through `sudo`), on Debian or Ubuntu, only for the `admin` role
 
-To install:
+Everything else installs into your home directory: `~/.cargo/bin` (rustup and
+cargo), `~/.pixi/bin` (pixi), `~/.local/bin` (uv and uv tools) and `~/bin`.
 
-```bash
-mkdir ~/dotfiles
-git clone --recurse-submodules -j2 \
-    https://github.com/TylerSpears/config_files.git ~/dotfiles
-cd ~/dotfiles
-/usr/bin/pip3 install -r dotdrop/requirements.txt --user
-./dotdrop/bootstrap.sh
-# for now, installation requires an env var
-# DOTDROP_PROFILE to be set to 'debian'
-DOTDROP_PROFILE=debian ./dotdrop.sh install
-```
+To set up a fresh host:
 
-Additionally, you will need a `~/.bash_profile`, which typically contains system-specific
-or secure keys and data. A starting point is located in `system/.bash_profile_template`.
-This can be used with:
+1. Clone the repo with its dotdrop submodule:
 
-```bash
-cp system/.bash_profile_template ~/.bash_profile
-```
+   ```bash
+   git clone --recurse-submodules https://github.com/TylerSpears/config_files.git ~/dotfiles && cd ~/dotfiles
+   ```
 
-Then uncomment or add lines as needed.
+2. Refresh the dotdrop wrapper:
+
+   ```bash
+   ./dotdrop/bootstrap.sh
+   ```
+
+3. Check the prerequisites and install uv:
+
+   ```bash
+   ./setup/install.sh --init
+   ```
+
+4. Create `~/.bash_profile`, which holds host-specific and private settings, from
+   the template, then set `DOTDROP_PROFILE` in it (see [Roles and profiles](#roles-and-profiles)):
+
+   ```bash
+   cp system/.bash_profile_template ~/.bash_profile
+   ```
+
+5. Run dotdrop for the first time, from `~/dotfiles`:
+
+   ```bash
+   export DOTDROP_PROFILE=<profile>
+   export PATH="$HOME/.cargo/bin:$HOME/.pixi/bin:$HOME/.local/bin:$HOME/bin:$PATH"
+   uv run --no-project --with-requirements dotdrop/requirements.txt ./dotdrop.sh install
+   ```
+
+6. Open a new shell. From then on, `dotdrop install` installs any missing tools
+   and deploys the dotfiles.
+
+`bootstrap.sh` copies upstream's current `dotdrop.sh` over the committed one and
+does nothing else, because `config.yaml` exists. If upstream has changed the
+wrapper, `dotdrop.sh` then shows as modified in `git status`, just as each
+dotdrop run's submodule autoupdate can leave `dotdrop` modified.
+
+### Roles and profiles
+
+Each host sets one profile in `DOTDROP_PROFILE`. A role profile installs tools;
+a host profile combines roles.
+
+| Profile | Kind | Contents |
+| --- | --- | --- |
+| `terminal` | role | Every host, no root. rustup, pixi and uv; bat, eza, fd, ripgrep, atuin and cargo-update (cargo); pandoc and jq (pixi); nbdime, tldr, ruff and pre-commit (uv); z.sh, direnv and tpm. Deploys all dotfiles. |
+| `compute` | role | No root. mrtrix3 and ANTs (pixi). |
+| `admin` | role | Root, Debian or Ubuntu. System packages through `apt-get`, and ansible (uv). |
+| `cluster` | host | `terminal` + `compute` |
+| `laptop` | host | `admin` + `terminal` |
+| `workstation` | host | `admin` + `terminal` + `compute` |
+
+A host that needs only the basics uses `terminal` directly. The role contents
+are in `setup/roles/`.
+
+Installing `admin` starts the openssh-server and xrdp services, which listen
+on ports 22 (password login enabled) and 3389.
+
+### Day-to-day use
+
+* `dotdrop install` runs the installer for each role, then deploys the dotfiles.
+  A tool already on `PATH` is never reinstalled or replaced, so a rerun with
+  nothing missing installs nothing and asks for no password.
+* `DOTFILES_SKIP_ROLES=1 dotdrop install` redeploys the dotfiles without running
+  the installers.
+* `setup/install.sh --role terminal --dry-run` shows what a role would install.
+* `setup/install.sh --upgrade` upgrades the cargo, pixi and uv tools.
+
+### Migrating an existing host
+
+The old `debian` and `debian_cuda` profiles no longer exist. Set
+`DOTDROP_PROFILE` in `~/.bash_profile` to one of the profiles above. Tools that
+are already installed count as present and are left alone.
 
 ## Special Thanks
 
