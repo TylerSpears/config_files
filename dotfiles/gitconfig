@@ -1,12 +1,9 @@
 # {{@@ header() @@}}
 [user]
 	name = Tyler Spears
-	email = tylera117@gmail.com
+	email = ai.tyler.spears@gmail.com
 [core]
 	editor = vim
-    {%@@ if exists_in_path('diff-so-fancy') @@%}
-	pager = diff-so-fancy | less --tabs=4 -RFX
-    {%@@ endif @@%}
 [commit]
 	message = ~/.git/.gitmessage
 	template = ~/.git/.gitmessage
@@ -18,11 +15,6 @@
 	prompt = false
 [color]
 	ui = true
-[color "diff-highlight"]
-	oldNormal = red bold
-	oldHighlight = red bold 52
-	newNormal = green bold
-	newHighlight = green bold 22
 [color "diff"]
 	meta = 11
 	frag = magenta bold

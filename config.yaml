@@ -89,9 +89,6 @@ profiles:
     - f_bash_profile_public
     - f_config_flake8
     - f_pycodestyle
-    - f_flake8
-    - d_matplotlib
-    - d_user-settings
   debian_cuda:
     include:
     - debian

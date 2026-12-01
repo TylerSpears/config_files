@@ -1,4 +1,4 @@
-# CLAUDE.md
+# AGENTS.md
 
 Personal dotfiles and system config repo (`TylerSpears/config_files`), cloned to `~/dotfiles`. Dotfiles are deployed with [dotdrop](https://github.com/deadc0de6/dotdrop), which is vendored as a git submodule.
 
@@ -10,12 +10,14 @@ Personal dotfiles and system config repo (`TylerSpears/config_files`), cloned to
 
 ## Status: configs are partly outdated and being updated
 
-Much of this repo is stale, and an update is in progress (see the large uncommitted diff in `git status`). Don't treat existing config as the source of truth for current preferences, and expect to delete or rewrite things. Known issues as of the start of this update:
+Much of this repo is stale, and an update is in progress (begun in 4e9a778, which deleted the Docker/Jupyter configs and other unused files). Don't treat existing config as the source of truth for current preferences, and expect to delete or rewrite things. Known issues as of the start of this update:
 
 - `README.md` still says root privileges are required and only `DOTDROP_PROFILE=debian` works.
 - `debian-setup` installs `setup/apt_pkglist` with `sudo apt`. It runs from both the profile and the `f_bashrc`/`f_direnvrc` actions, so it can't currently be skipped on non-root or non-Debian machines.
 - `git_files/` holds older copies of `.gitignore`/`.gitattributes`/`.gitmessage`. The deployed git message template lives in `dotfiles/git/.gitmessage`.
 - The bash aliases reference tools that may not exist on a given machine, which is why most of them are template-guarded.
+- `pip-setup` (an `f_gitconfig` action) runs `pip3 install --upgrade` against whichever `pip3` is first on PATH; a PEP 668 system Python refuses it, and the README's `pip3 install --user` bootstrap fails the same way.
+- `bash_profile_public` sets `DOTDROP_PROFILE="${DOTDROP_PROFILE:-'debian'}"`, which exports the literal `'debian'` (quotes included) when unset.
 
 When editing, ask before deleting something whose purpose is unclear, rather than assuming it's dead.
 
@@ -26,12 +28,12 @@ When editing, ask before deleting something whose purpose is unclear, rather tha
 | `config.yaml` | dotdrop config: dotfile entries (`src` relative to `dotfiles/`, `dst` in `$HOME`) and profiles (`debian`, `debian_cuda`, which includes `debian`) |
 | `dotdrop.sh` | Wrapper that updates the `dotdrop` submodule and runs it against `config.yaml` |
 | `dotdrop/` | dotdrop submodule (do not edit) |
-| `dotfiles/` | Dotfile sources (`dotpath`): `bashrc`, `bash_profile_public`, `bash_aliases`, `vimrc`, `tmux.conf`, `gitconfig`, `condarc`, `direnvrc`, `pylintrc`, `cookiecutterrc`, `config/{flake8,pycodestyle}`, `git/.gitmessage`, `vim/colors/solarized.vim` |
+| `dotfiles/` | Dotfile sources (`dotpath`); `config.yaml` is the authoritative list of what is deployed |
 | `setup/setup_actions.yaml` | dotdrop pre/post actions (apt install, pip install, rustup, cargo install, z.sh, tpm, vim-plug, nbdime) |
 | `setup/*_pkglist` | One package per line, consumed by `xargs` in the actions (`apt_pkglist`, `cargo_pkglist`, `pip_pkglist`) |
 | `system/` | Root-level files copied by hand, not managed by dotdrop: `.bash_profile_template`, `profile.d/cuda_bins.sh`, a syncthing systemd unit, and apt sources |
 | `cheat_sheet.md` | Notes on dotdrop template syntax and git ignore conventions |
-| `docker/`, `storage/`, `git_files/` | Legacy (see above) |
+| `storage/`, `git_files/` | Legacy (see above) |
 
 ## Bash startup chain
 
@@ -63,9 +65,27 @@ dotdrop install
 DOTDROP_AUTOUPDATE=no ./dotdrop.sh ...
 ```
 
-To add a dotfile: put it in `dotfiles/`, add an `f_<name>`/`d_<name>` entry under `dotfiles:` in `config.yaml`, and list it under the relevant profile(s). There are no tests. To check a change, run `compare` or `install --dry`, and run `bash -n` on shell files (only after rendering, since the raw templates are not valid bash).
+`dotdrop.sh` runs `python3 -m dotdrop.dotdrop` with whatever `python3` is first on PATH (often an active conda env), so that interpreter needs `dotdrop/requirements.txt`. To avoid installing into any environment:
 
-## Things not to commit
+```bash
+uv run --no-project --with-requirements dotdrop/requirements.txt ./dotdrop.sh --profile=debian compare
+```
 
-- `docker/server/` (`notebook.pem` is gitignored, but `hashed_passwd.txt` is not)
-- Anything host-specific or secret (that belongs in `~/.bash_profile` or `~/.condainitrc`)
+Unless `DOTDROP_AUTOUPDATE=no`, each run does `git submodule update --remote dotdrop`, which can move the submodule to upstream HEAD and leave `dotdrop` modified in `git status`.
+
+Actions can call `sudo apt`, `wget`, and the rustup installer:
+
+| Command | Dotfile actions | Profile actions (`debian-setup`, `z-install`) |
+| --- | --- | --- |
+| `compare`, `files`, `install --dry` | no | no |
+| `install -t` (temp dir) | no | **yes** |
+| `install` | yes | yes |
+
+To add a dotfile: put it in `dotfiles/`, add an `f_<name>`/`d_<name>` entry under `dotfiles:` in `config.yaml`, and list it under the relevant profile(s). There are no tests. To check a change, run `compare` or `install --dry`. To lint rendered shell files (raw templates are not valid bash), copy `config.yaml` to a scratch dir, delete its profile-level `actions:` block, symlink `dotfiles/` and `setup/` beside it, then from the repo root (prefixed with the `uv run ...` above if needed):
+
+```bash
+PYTHONPATH=dotdrop python3 -m dotdrop.dotdrop install -t -f -p debian -c "$SCRATCH/config.yaml" </dev/null
+bash -n "${TMPDIR:-/tmp}"/dotdrop-*/"$HOME"/.bashrc   # likewise .bash_aliases, .bash_profile_public
+```
+
+`-f` is required non-interactively; otherwise dotdrop prompts and exits on EOF.
