@@ -10,7 +10,7 @@ alias printenv="printenv | sed '/.:./ { s/:/\n\t/g; }'"
 alias t="tree"
 {%@@ endif @@%}
 
-{%@@ if exists_in_path('pandoc') @@%}
+{%@@ if exists('/usr/bin/pandoc') @@%}
 # alias pandoc to point to version installed for entire system
 # otherwise, anaconda version will come first in $PATH
 alias pandoc="/usr/bin/pandoc"
@@ -34,6 +34,12 @@ export _Z_CMD="j"
 # Shorter `clear` alias, and don't clear the scrollback buffer.
 alias cl="clear -x"
 
+# dotdrop, run from this repo's submodule with the user bin dirs on PATH
+{%@@ if exists_in_path('uv') @@%}
+alias dotdrop='PATH="$HOME/.cargo/bin:$HOME/.pixi/bin:$HOME/.local/bin:$HOME/bin:$PATH" uv run --no-project --with-requirements "{{@@ dirname(_dotdrop_cfgpath) @@}}/dotdrop/requirements.txt" "{{@@ dirname(_dotdrop_cfgpath) @@}}/dotdrop.sh"'
+{%@@ else @@%}
+alias dotdrop='"{{@@ dirname(_dotdrop_cfgpath) @@}}/dotdrop.sh"'
+{%@@ endif @@%}
 
 {%@@ if exists_in_path('rsync') @@%}
 alias copydir="rsync --verbose --archive --human-readable --compress --recursive --info=progress2"

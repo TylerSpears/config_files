@@ -37,3 +37,17 @@ test_host_profiles_match_terminal_dotfiles() {
 }
 test_admin_listed_before_terminal() { grep -q 'include: \[admin, terminal, compute\]' "$REPO/config.yaml" && grep -q 'include: \[admin, terminal\]' "$REPO/config.yaml" || fail order; }
 test_old_installer_actions_gone() { ! grep -qE 'debian-setup|pip-setup|rust-install|cargo-setup|z-install|tmux-install' "$REPO/config.yaml" "$REPO/setup/setup_actions.yaml" || fail "stale action"; }
+test_rendered_bash_files_parse() { real_env; render terminal; for f in .bashrc .bash_aliases .bash_profile_public; do bash -n "$R/$f" || fail "$f"; done; }
+test_dotdrop_alias_points_into_repo() {
+  real_env; render terminal; repo=$(cd "$REPO" && pwd -P)
+  grep -qxF "alias dotdrop='PATH=\"\$HOME/.cargo/bin:\$HOME/.pixi/bin:\$HOME/.local/bin:\$HOME/bin:\$PATH\" uv run --no-project --with-requirements \"$repo/dotdrop/requirements.txt\" \"$repo/dotdrop.sh\"'" "$R/.bash_aliases" || fail "alias"
+}
+test_no_dotdrop_profile_default() { real_env; render terminal; ! grep -q DOTDROP_PROFILE "$R/.bash_profile_public" || fail "default still set"; }
+test_alias_runs_wrapper() {
+  real_env; render terminal
+  # Aliases expand only on lines parsed after the definition, hence the newline.
+  v=$(DOTDROP_AUTOUPDATE=no bash -c "shopt -s expand_aliases; . '$R/.bash_aliases'
+dotdrop --version" 2>/dev/null | tail -1)
+  [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "got: $v"
+}
+test_wrapper_matches_upstream() { diff -q "$REPO/dotdrop.sh" "$REPO/dotdrop/dotdrop.sh" >/dev/null || fail "dotdrop.sh differs from upstream"; }

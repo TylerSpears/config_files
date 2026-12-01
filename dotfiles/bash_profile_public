@@ -9,11 +9,14 @@ if [ -z ${_DOT_BASH_PROFILE_PUBLIC+nonempty_str} ]; then
     _DOT_BASH_PROFILE_PUBLIC=${_DOT_BASH_PROFILE_PUBLIC-"set"}
 
     export PS1_CHAR="${PS1_CHAR:-χ}"
-    export DOTDROP_PROFILE="${DOTDROP_PROFILE:-'debian'}"
-    
+
     # Add rustlang's cargo application to the PATH.
     {%@@ if exists('$HOME/.cargo/bin') @@%}
     export PATH="$HOME/.cargo/bin:$PATH"
+    {%@@ endif @@%}
+    # Add pixi global tools to the PATH.
+    {%@@ if exists('$HOME/.pixi/bin') @@%}
+    export PATH="$HOME/.pixi/bin:$PATH"
     {%@@ endif @@%}
     
     # Export user bin directory common for some user-installed applications.

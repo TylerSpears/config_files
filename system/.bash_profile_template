@@ -13,8 +13,9 @@
 # of the machine's hostname. This replaces the more commonly-used '$' in *nix.
 # export PS1_CHAR=ε
 
-# Environment variable for this machine's dotdrop profile. Only 'debian' is valid for now.
-# export DOTDROP_PROFILE='debian'
+# Environment variable for this machine's dotdrop profile: terminal, cluster (terminal + compute),
+# laptop (admin + terminal) or workstation (admin + terminal + compute).
+# export DOTDROP_PROFILE=cluster
 
 # Sources ~/.bash_profile_public as an extension of ~/.bash_profile, but for commands
 # that can be safely shared.
