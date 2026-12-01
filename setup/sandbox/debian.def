@@ -1,0 +1,9 @@
+Bootstrap: docker
+From: debian:stable
+
+%post
+    # Resemble a typical host: git, curl and a C compiler with libc headers.
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get install -y --no-install-recommends git curl ca-certificates gcc libc6-dev
+    rm -rf /var/lib/apt/lists/*
