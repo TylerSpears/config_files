@@ -71,24 +71,29 @@ else
 fi
 
 # ---- throwaway state -----------------------------------------------------------
-TMP=$(mktemp -d) || exit 1
+# Kept on disk under the cache: a --root rootfs and cargo builds take gigabytes,
+# and the host's /tmp may be RAM-backed.
+TMP=$(mktemp -d "$CACHE/run.XXXXXX") || exit 1
 cleanup() {
   if [ -d "$TMP/rootfs" ]; then
-    # The fakeroot rootfs holds files owned by subordinate uids; delete it from
-    # inside a user namespace, where those uids are mapped.
+    # The fakeroot run can leave files owned by subordinate uids; delete them
+    # from inside a user namespace, where those uids are mapped.
     apptainer exec --fakeroot --containall --bind "$TMP:/sandbox-tmp" "$SIF" \
-      rm -rf /sandbox-tmp/rootfs >/dev/null 2>&1
+      rm -rf /sandbox-tmp/rootfs /sandbox-tmp/work >/dev/null 2>&1
   fi
   rm -rf "$TMP"
 }
 trap cleanup EXIT
+# The container's /tmp and /var/tmp: by default a tmpfs capped by
+# `sessiondir max size` (64 MiB here), too small for cargo builds.
+mkdir -p "$TMP/work" || exit 1
 if [ -z "$HOME_DIR" ]; then
   HOME_DIR=$TMP/home
   mkdir -p "$HOME_DIR"
 fi
 
 TARGET=$SIF
-OPTS=(--containall --bind "$REPO:/src:ro")
+OPTS=(--containall --workdir "$TMP/work" --bind "$REPO:/src:ro")
 if [ "$ROOT" = 1 ]; then
   # A writable copy per run: --writable-tmpfs is capped by `sessiondir max size`.
   apptainer --quiet build --fakeroot --sandbox "$TMP/rootfs" "$SIF" || exit 1

@@ -12,3 +12,5 @@ test_sandbox_bare_lacks_git()   { OUT=$(sb debian --bare -- bash -c 'command -v 
 test_sandbox_root()             { OUT=$(sb debian --root -- id -u); assert_line 0; }
 test_sandbox_root_apt_works()   { OUT=$(sb debian --root -- bash -c 'apt-get update >/dev/null && echo apt-ok'); assert_line apt-ok; }
 test_sandbox_home_persists()    { d="$T/sbhome"; mkdir -p "$d"; sb debian --home "$d" -- bash -c 'touch ~/marker'; assert_file "$d/marker"; OUT=$(sb debian --home "$d" -- bash -c 'test -f ~/marker && echo persisted'); assert_line persisted; }
+# cargo builds need far more than apptainer's default 64 MiB session tmpfs.
+test_sandbox_tmp_has_room()     { OUT=$(sb debian -- bash -c 'df -Pk /tmp /var/tmp | awk "NR>1 && \$4 < 4194304 {small=1} END {print small ? \"tmp-small\" : \"tmp-ok\"}"'); assert_line tmp-ok; }
