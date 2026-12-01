@@ -1,4 +1,4 @@
-# shellcheck shell=bash
+# shellcheck shell=bash disable=SC2034  # OUT is read by assert_line (lib.sh)
 # Smoke tests for setup/sandbox.sh. Need apptainer and the network; run only with
 # SANDBOX_TESTS=1 (run.sh skips test_sandbox* files otherwise).
 # Sandbox tests use the real toolchain: restore HOME and PATH first (tests run in subshells).
