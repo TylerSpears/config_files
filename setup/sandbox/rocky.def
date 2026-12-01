@@ -2,8 +2,8 @@ Bootstrap: docker
 From: rockylinux/rockylinux:9
 
 %post
-    # Resemble a typical host: git, curl and a C compiler with libc headers.
+    # Resemble a typical host: git, curl, file, diff and a C compiler with libc headers.
     # Rocky 9 ships curl-minimal, which provides /usr/bin/curl.
-    dnf install -y git gcc
+    dnf install -y git gcc file diffutils
     command -v curl >/dev/null || dnf install -y curl
     dnf clean all

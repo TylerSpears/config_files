@@ -2,8 +2,8 @@ Bootstrap: docker
 From: ubuntu:latest
 
 %post
-    # Resemble a typical host: git, curl and a C compiler with libc headers.
+    # Resemble a typical host: git, curl, file and a C compiler with libc headers.
     export DEBIAN_FRONTEND=noninteractive
     apt-get update
-    apt-get install -y --no-install-recommends git curl ca-certificates gcc libc6-dev
+    apt-get install -y --no-install-recommends git curl ca-certificates gcc libc6-dev file
     rm -rf /var/lib/apt/lists/*

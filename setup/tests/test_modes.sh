@@ -14,3 +14,9 @@ test_upgrade_runs_available()   {
   stub cargo; stub cargo-install-update; stub uv; run_install --upgrade
   assert_called '^cargo install-update -a$'; assert_called '^uv tool upgrade --all$'; assert_line 'upgrade pixi: skipped \(pixi not found\)'; assert_status 0
 }
+# dotdrop refuses to start without file and diff (dependencies_met, diff_command).
+test_init_requires_dotdrop_tools() {
+  rm -f "$T/sysbin/file" "$T/sysbin/diff"; stub git; stub_fetchers
+  run_install --init
+  assert_status 1; assert_line 'prereq file: missing \(needed by dotdrop\)'; assert_line 'prereq diff: missing \(needed by dotdrop\)'; assert_not_called '^curl'
+}

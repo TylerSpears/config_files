@@ -10,6 +10,7 @@ Requirements:
 * bash
 * git
 * curl or wget
+* `file` and `diff`, which dotdrop requires
 * a C compiler and linker (`cc`), for the `cargo install` builds
 * root (directly or through `sudo`), on Debian or Ubuntu, only for the `admin` role
 

@@ -121,6 +121,9 @@ run_init() {
   local ok=1
   has git || { echo "prereq git: missing"; ok=0; }
   has curl || has wget || { echo "prereq curl or wget: missing"; ok=0; }
+  # dotdrop refuses to start without these.
+  has file || { echo "prereq file: missing (needed by dotdrop)"; ok=0; }
+  has diff || { echo "prereq diff: missing (needed by dotdrop)"; ok=0; }
   has cc || echo "prereq cc: missing (needed for cargo builds)"
   [ "$ok" = 1 ] || return 1
   upstream uv || return 1
