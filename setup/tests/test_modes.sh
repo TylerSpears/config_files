@@ -1,0 +1,16 @@
+# shellcheck shell=bash
+# --init (fresh-host bootstrap) and --upgrade.
+
+test_init_requires_git()        { stub_fetchers; run_install --init; assert_status 1; assert_line 'prereq git: missing'; assert_not_called '^curl'; }
+test_init_requires_fetcher()    { stub git; run_install --init; assert_status 1; assert_line 'prereq curl or wget: missing'; }
+test_init_installs_uv_and_prints_next_steps() {
+  stub git; stub_fetchers; serve_url astral.sh/uv <<<'mkdir -p "$HOME/.local/bin"; touch "$HOME/.local/bin/uv"; chmod +x "$HOME/.local/bin/uv"'
+  run_install --init
+  assert_status 0; assert_line 'prereq cc: missing \(needed for cargo builds\)'; assert_line 'upstream uv: installed'
+  assert_line ' +uv run --no-project --with-requirements dotdrop/requirements\.txt \./dotdrop\.sh install'
+}
+test_init_with_uv_present()     { stub git; stub_fetchers; stub cc; stub uv; run_install --init; assert_line 'upstream uv: present'; assert_not_called '^curl'; }
+test_upgrade_runs_available()   {
+  stub cargo; stub cargo-install-update; stub uv; run_install --upgrade
+  assert_called '^cargo install-update -a$'; assert_called '^uv tool upgrade --all$'; assert_line 'upgrade pixi: skipped \(pixi not found\)'; assert_status 0
+}

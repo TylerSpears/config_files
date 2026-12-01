@@ -116,9 +116,53 @@ run_roles() {
   return 0
 }
 
+# --init: make a fresh host ready for its first dotdrop run, and nothing more.
+run_init() {
+  local ok=1
+  has git || { echo "prereq git: missing"; ok=0; }
+  has curl || has wget || { echo "prereq curl or wget: missing"; ok=0; }
+  has cc || echo "prereq cc: missing (needed for cargo builds)"
+  [ "$ok" = 1 ] || return 1
+  upstream uv || return 1
+  cat <<EOF
+
+Next steps:
+  1. Set DOTDROP_PROFILE in ~/.bash_profile (see system/.bash_profile_template).
+  2. From $REPO_DIR, run:
+     export DOTDROP_PROFILE=<profile>
+     export PATH="\$HOME/.cargo/bin:\$HOME/.pixi/bin:\$HOME/.local/bin:\$HOME/bin:\$PATH"
+     uv run --no-project --with-requirements dotdrop/requirements.txt ./dotdrop.sh install
+EOF
+}
+
+# upgrade_one LABEL REQUIRED_CMD COMMAND...
+upgrade_one() {
+  local label=$1 req=$2
+  shift 2
+  if ! has "$req"; then
+    echo "upgrade $label: skipped ($req not found)"
+  elif [ "$DRY_RUN" = 1 ]; then
+    echo "upgrade $label: would run $*"
+  elif "$@"; then
+    echo "upgrade $label: done"
+  else
+    echo "upgrade $label: failed"
+    return 1
+  fi
+}
+
+run_upgrade() {
+  local rc=0
+  upgrade_one cargo cargo-install-update cargo install-update -a || rc=1
+  upgrade_one pixi pixi pixi global update || rc=1
+  upgrade_one uv uv uv tool upgrade --all || rc=1
+  return "$rc"
+}
+
 case $MODE in
   roles) run_roles; rc=$? ;;
-  *) usage_error "--$MODE is not implemented yet" ;;
+  init) run_init; rc=$? ;;
+  upgrade) run_upgrade; rc=$? ;;
 esac
 
 [ "$SOFT_FAIL" = 1 ] && exit 0
