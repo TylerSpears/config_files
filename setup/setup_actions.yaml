@@ -1,59 +1,11 @@
 actions:
   pre:
-    debian-setup: | 
-      mkdir --parents {{@@ env['HOME'] @@}}/bin
-      if ! sh -c 'xargs --arg-file "{{@@ env['HOME'] @@}}/dotfiles/setup/apt_pkglist" dpkg-query -W' >/dev/null 2>&1 ; then
-        sync
-        echo "======= Updating apt package list ======="
-        sudo apt -qq update
-        echo "======= Installing apt packages ======="
-        xargs --arg-file="{{@@ env['HOME'] @@}}/dotfiles/setup/apt_pkglist" sudo apt -y install
-      fi
-
-    pip-setup: |
-      echo "======= Installing pip packages ======="
-      xargs \
-        --arg-file="{{@@ env['HOME'] @@}}/dotfiles/setup/pip_pkglist" \
-        pip3 install --upgrade --quiet
-
-    rust-install: |
-      if ! command -v cargo ; then
-        echo "======= Installing rust ======="
-        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o {{@@env['HOME'] @@}}/rustup.sh
-        sh {{@@ env['HOME'] @@}}/rustup.sh --quiet --no-modify-path -y
-        rm {{@@ env['HOME'] @@}}/rustup.sh
-        . {{@@ env['HOME'] @@}}/.cargo/env
-      fi
-
-    cargo-setup: |
-      echo "======= Installing cargo packages ======="
-      . {{@@ env['HOME'] @@}}/.cargo/env
-      sh -c \
-        'xargs --arg-file "{{@@ env['HOME'] @@}}/dotfiles/setup/cargo_pkglist" \
-        cargo install --jobs 4' #>/dev/null 2>&1
-      # command fails even if the packages are already installed...
-      echo
-
-    z-install: |
-      if ! command -v z.sh ; then
-        echo "======= Installing z ======="
-        wget \
-          https://raw.githubusercontent.com/rupa/z/master/z.sh \
-          --output-document {{@@ env['HOME'] @@}}/bin/z.sh
-        chmod +x {{@@ env['HOME'] @@}}/bin/z.sh
-      fi
-
-    tmux-install: |
-      if test ! -d {{@@ env['HOME'] @@}}/.tmux/plugins/tpm ; then
-        echo "Installing tmux plugin manager"
-        git clone https://github.com/tmux-plugins/tpm {{@@ env['HOME'] @@}}/.tmux/plugins/tpm
-      fi
-
+    role-install: '"{{@@ dirname(_dotdrop_cfgpath) @@}}/setup/install.sh" --role {0} --soft-fail'
   post:
-    nbdime-vcs-setup: nbdime config-git --enable --global
-    vim-plug-setup: vim +PlugInstall +qall
+    nbdime-vcs-setup: 'if command -v nbdime >/dev/null 2>&1; then nbdime config-git --enable --global || true; fi'
+    vim-plug-setup: 'if command -v vim >/dev/null 2>&1; then vim +PlugInstall +qall || true; fi'
     tmux-tpm-setup: |
-        echo "Installing tmux plugin with tpm"
-        TMUX_PLUGIN_MANAGER_PATH="{{@@ env['HOME'] @@}}/.tmux/plugins/tpm"  \
-                {{@@ env['HOME'] @@}}/.tmux/plugins/tpm/bin/install_plugins &>/dev/null
-        tmux source $HOME/.tmux.conf
+      if command -v tmux >/dev/null 2>&1 && [ -x "$HOME/.tmux/plugins/tpm/bin/install_plugins" ]; then
+        TMUX_PLUGIN_MANAGER_PATH="$HOME/.tmux/plugins/tpm" "$HOME/.tmux/plugins/tpm/bin/install_plugins" >/dev/null 2>&1 || true
+        tmux source "$HOME/.tmux.conf" >/dev/null 2>&1 || true
+      fi

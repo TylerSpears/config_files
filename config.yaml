@@ -27,7 +27,6 @@ dotfiles:
     src: gitconfig
     dst: ~/.gitconfig
     actions:
-    - pip-setup
     - nbdime-vcs-setup
   d_git:
     src: git
@@ -38,24 +37,17 @@ dotfiles:
   f_bashrc:
     src: bashrc
     dst: ~/.bashrc
-    actions:
-    - rust-install
-    - cargo-setup
-    - debian-setup
-    - z-install
-    - tmux-install
   f_direnvrc:
     src: direnvrc
     dst: ~/.direnvrc
     link: nolink
-    actions:
-    - debian-setup
+    ignoreempty: true
   f_tmux.conf:
     src: tmux.conf
     dst: ~/.tmux.conf
     link: nolink
+    ignoreempty: true
     actions:
-    - tmux-install
     - tmux-tpm-setup
   f_bash_profile_public:
     src: bash_profile_public
@@ -70,10 +62,11 @@ dotfiles:
     dst: ~/.config/pycodestyle
     link: nolink
 profiles:
-  debian:
+  # Roles. admin and compute have no dotfiles, so they only run through a
+  # host profile that also includes terminal.
+  terminal:
     actions:
-    - debian-setup
-    - z-install
+    - role-install terminal
     dotfiles:
     - f_vimrc
     - f_bash_aliases
@@ -89,7 +82,16 @@ profiles:
     - f_bash_profile_public
     - f_config_flake8
     - f_pycodestyle
-  debian_cuda:
-    include:
-    - debian
-
+  compute:
+    actions:
+    - role-install compute
+  admin:
+    actions:
+    - role-install admin
+  # Hosts. Keep admin first so system packages win over terminal's fallbacks.
+  workstation:
+    include: [admin, terminal, compute]
+  laptop:
+    include: [admin, terminal]
+  cluster:
+    include: [terminal, compute]

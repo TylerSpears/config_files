@@ -34,9 +34,6 @@ export _Z_CMD="j"
 # Shorter `clear` alias, and don't clear the scrollback buffer.
 alias cl="clear -x"
 
-# dotdrop
-# alias dotdrop="{{@@ env['HOME'] @@}}/dotfiles/dotdrop.sh --profile={{@@ env['DOTDROP_PROFILE'] @@}} --cfg={{@@ env['HOME'] @@}}/dotfiles/config.yaml"
-#TODO update with refactor
 
 {%@@ if exists_in_path('rsync') @@%}
 alias copydir="rsync --verbose --archive --human-readable --compress --recursive --info=progress2"

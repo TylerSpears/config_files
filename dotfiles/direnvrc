@@ -1,3 +1,4 @@
+{%@@ if exists_in_path('direnv') @@%}
 # {{@@ header() @@}}
 # dotfile for defining functions in direnv
 
@@ -38,3 +39,4 @@ export_alias() {
   chmod +x "$target"
 }
 
+{%@@ endif @@%}
