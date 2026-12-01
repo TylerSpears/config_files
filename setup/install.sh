@@ -9,6 +9,8 @@
 # A tool already on PATH is never reinstalled or replaced. Role files live in
 # setup/roles/ (override with DOTFILES_ROLES_DIR). DOTFILES_SKIP_ROLES=1 makes
 # --role a no-op, for redeploying dotfiles without running installers.
+# Globals such as REPO_DIR, DRY_RUN and CURRENT_ROLE are read by the sourced lib and role files.
+# shellcheck disable=SC2034
 set -u -o pipefail
 
 SETUP_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -74,7 +76,7 @@ fi
 # Drop an activated conda env or venv (including dotdrop's `uv run` venv) so its
 # binaries neither count as installed nor leak into uv/pixi installs.
 path_remove() {
-  local dir=$1 entry new= parts
+  local dir=$1 entry new='' parts
   IFS=: read -ra parts <<<"$PATH"
   for entry in ${parts[@]+"${parts[@]}"}; do
     [ "$entry" = "$dir" ] || new=${new:+$new:}$entry
@@ -104,6 +106,7 @@ run_roles() {
     echo "== role $role"
     # shellcheck source=/dev/null
     . "$DOTFILES_ROLES_DIR/$role.sh"
+    sys_pkg_flush
     print_summary "$role"
   done
   if [ ${#FAILED_NAMES[@]} -gt 0 ]; then
