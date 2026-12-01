@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <title>Role-based installers&colon; design</title>
+            <style>
+/* From extension vscode.github */
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.vscode-dark img[src$=\#gh-light-mode-only],
+.vscode-light img[src$=\#gh-dark-mode-only],
+.vscode-high-contrast:not(.vscode-high-contrast-light) img[src$=\#gh-light-mode-only],
+.vscode-high-contrast-light img[src$=\#gh-dark-mode-only] {
+	display: none;
+}
+
+</style>
+            <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex/dist/katex.min.css">
+<link href="https://cdn.jsdelivr.net/npm/katex-copytex@latest/dist/katex-copytex.min.css" rel="stylesheet" type="text/css">
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/Microsoft/vscode/extensions/markdown-language-features/media/markdown.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/Microsoft/vscode/extensions/markdown-language-features/media/highlight.css">
+<style>
+            body {
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe WPC', 'Segoe UI', system-ui, 'Ubuntu', 'Droid Sans', sans-serif;
+                font-size: 14px;
+                line-height: 1.6;
+            }
+        </style>
+        <style>
+.task-list-item {
+    list-style-type: none;
+}
+
+.task-list-item-checkbox {
+    margin-left: -20px;
+    vertical-align: middle;
+    pointer-events: none;
+}
+</style>
+<style>
+:root {
+  --color-note: #0969da;
+  --color-tip: #1a7f37;
+  --color-warning: #9a6700;
+  --color-severe: #bc4c00;
+  --color-caution: #d1242f;
+  --color-important: #8250df;
+}
+
+</style>
+<style>
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-note: #2f81f7;
+    --color-tip: #3fb950;
+    --color-warning: #d29922;
+    --color-severe: #db6d28;
+    --color-caution: #f85149;
+    --color-important: #a371f7;
+  }
+}
+
+</style>
+<style>
+.markdown-alert {
+  padding: 0.5rem 1rem;
+  margin-bottom: 16px;
+  color: inherit;
+  border-left: .25em solid #888;
+}
+
+.markdown-alert>:first-child {
+  margin-top: 0
+}
+
+.markdown-alert>:last-child {
+  margin-bottom: 0
+}
+
+.markdown-alert .markdown-alert-title {
+  display: flex;
+  font-weight: 500;
+  align-items: center;
+  line-height: 1
+}
+
+.markdown-alert .markdown-alert-title .octicon {
+  margin-right: 0.5rem;
+  display: inline-block;
+  overflow: visible !important;
+  vertical-align: text-bottom;
+  fill: currentColor;
+}
+
+.markdown-alert.markdown-alert-note {
+  border-left-color: var(--color-note);
+}
+
+.markdown-alert.markdown-alert-note .markdown-alert-title {
+  color: var(--color-note);
+}
+
+.markdown-alert.markdown-alert-important {
+  border-left-color: var(--color-important);
+}
+
+.markdown-alert.markdown-alert-important .markdown-alert-title {
+  color: var(--color-important);
+}
+
+.markdown-alert.markdown-alert-warning {
+  border-left-color: var(--color-warning);
+}
+
+.markdown-alert.markdown-alert-warning .markdown-alert-title {
+  color: var(--color-warning);
+}
+
+.markdown-alert.markdown-alert-tip {
+  border-left-color: var(--color-tip);
+}
+
+.markdown-alert.markdown-alert-tip .markdown-alert-title {
+  color: var(--color-tip);
+}
+
+.markdown-alert.markdown-alert-caution {
+  border-left-color: var(--color-caution);
+}
+
+.markdown-alert.markdown-alert-caution .markdown-alert-title {
+  color: var(--color-caution);
+}
+
+</style>
+        
+        </head>
+        <body class="vscode-body vscode-light">
+            <span id="markdown-mermaid" aria-hidden="true" data-config="{&quot;darkModeTheme&quot;:&quot;vscode&quot;,&quot;lightModeTheme&quot;:&quot;vscode&quot;,&quot;maxTextSize&quot;:50000,&quot;clickDrag&quot;:&quot;alt&quot;,&quot;showControls&quot;:&quot;onHoverOrFocus&quot;,&quot;resizable&quot;:true,&quot;maxHeight&quot;:&quot;&quot;}"></span>
+				<h1 id="role-based-installers-design">Role-based installers: design</h1>
+<p>Date: 2026-11-29. Status: draft, awaiting approval.</p>
+<h2 id="intent">Intent</h2>
+<p>Setup in this repo assumes Debian, <code>apt</code> and <code>sudo</code>, and the install steps hang off individual dotfiles (<code>f_bashrc</code> alone triggers rustup, cargo, apt, <a href="http://z.sh">z.sh</a> and tpm). As a result, <code>dotdrop install</code> fails on hosts without root, on other distributions, and on hosts whose shell config is managed by someone else. The aim is that a single <code>dotdrop install</code> sets up any Linux host according to the roles it plays:</p>
+<ul>
+<li>user-space tools are installed without root;</li>
+<li>the system package manager is used only on hosts the user administers;</li>
+<li>a program that is already installed is never replaced.</li>
+</ul>
+<p>This document covers refactor goals 1, 2, 3 and 5 (user-space installs, role profiles, idempotent installers, multi-distro support). It does not cover:</p>
+<ul>
+<li>goal 4, moving the <code>.bashrc</code> content into a separately sourced file;</li>
+<li>per-tool configuration, such as completions, the atuin shell hook, rootless docker, the docker-ce and VS Code repositories, and ansible collections.</li>
+</ul>
+<p>Both are later, separate pieces of work (see Deferred).</p>
+<h2 id="goals">Goals</h2>
+<ul>
+<li><strong>Roles.</strong> Three roles, combined per host through one dotdrop profile:
+<ul>
+<li><code>terminal</code>: every host, no root;</li>
+<li><code>compute</code>: no root;</li>
+<li><code>admin</code>: root, Debian and Ubuntu only.</li>
+</ul>
+</li>
+<li><strong>Portability.</strong> <code>terminal</code> and <code>compute</code> need neither root nor a particular distribution; they must work on Debian, Ubuntu, Rocky Linux, CentOS and RHEL. Only <code>admin</code> touches the system package manager, and only through <code>apt</code>.</li>
+<li><strong>Idempotence.</strong> Every installer skips a tool whose executable is already on PATH. A rerun with nothing missing installs nothing and asks for no password.</li>
+<li><strong>Bootstrap.</strong> A fresh host is set up with a short, documented sequence that starts with <code>setup/install.sh --init</code>.</li>
+<li><strong>Conditional dotfiles.</strong> The dotfiles for an optional tool are deployed only when that tool is present.</li>
+<li><strong>One command.</strong> After the bootstrap, the <code>dotdrop</code> alias runs both the role installers and dotfile deployment.</li>
+<li><strong>Upstream dotdrop stays current.</strong> The repo's <code>dotdrop.sh</code> remains upstream's wrapper, unmodified, and keeps updating the submodule to upstream on every run.</li>
+</ul>
+<h2 id="non-goals">Non-goals</h2>
+<ul>
+<li>Upgrading tools during <code>install</code>, since skip-if-present never upgrades. A separate <code>--upgrade</code> mode covers upgrades (see Interface).</li>
+<li>Pinning tool versions. Per-project tools such as pre-commit hooks stay pinned in each project (<code>rev:</code> in <code>.pre-commit-config.yaml</code>).</li>
+<li>System packages on non-apt distributions.</li>
+<li>Uninstalling tools, or removing a dotfile when its tool disappears.</li>
+<li>macOS, and shells other than bash.</li>
+</ul>
+<h2 id="anti-goals">Anti-goals</h2>
+<p>The design has failed, even if it technically works, if any of these happen:</p>
+<ul>
+<li>A non-root host stops, errors out, or prompts for a password because of a root-only step.</li>
+<li>An installer replaces or shadows a tool the host already provides, such as a system <code>tmux</code> or a cluster-provided binary.</li>
+<li>A failure to install one tool prevents dotfiles from being deployed.</li>
+</ul>
+<h2 id="constraints">Constraints</h2>
+<p>These were verified in the vendored dotdrop source (v1.18.0) or on this host, unless noted.</p>
+<ol>
+<li><strong>When profile pre-actions run.</strong> They run on every <code>install</code>, including <code>install -t</code>, before any dotfile is deployed. The order is the profile's own actions first, then each included profile's actions in <code>include:</code> order (<code>cfg_yaml.py</code>, <code>_rec_resolve_profile_include</code>).</li>
+<li><strong>A failed profile pre-action aborts the install.</strong> If one exits non-zero, dotdrop returns before deploying anything, and later profile actions do not run (<code>dotdrop.py</code>, <code>action_executor</code> and the <code>if not ret: return False, 0</code> that follows it).</li>
+<li><strong>A profile with no dotfiles runs no actions.</strong> It returns with &quot;no dotfile to install&quot; before its pre-actions run (<code>dotdrop.py</code>, the <code>if not dotfiles</code> check). <code>admin</code> and <code>compute</code> are therefore usable only through a profile that also includes <code>terminal</code>.</li>
+<li><strong>How actions execute.</strong> Actions run through <code>subprocess.call(cmd, shell=True, executable=$SHELL)</code> with the dotdrop process's working directory, which <code>dotdrop.sh</code> sets to the repo root. Action strings are templated, and arguments substitute <code>{0}</code>, <code>{1}</code>, and so on.</li>
+<li><strong>Guards see dotdrop's own PATH.</strong> Template guards (<code>exists_in_path</code>) call <code>shutil.which</code> when the template renders, which is after the profile pre-actions. <code>shutil.which</code> reads PATH each time it is called. A PATH entry for a directory that does not exist when dotdrop starts therefore works once a role action creates that directory, which was tested on this host. A tool installed into a directory missing from PATH is invisible to the guards.</li>
+<li><strong><code>ignoreempty</code> works only for copied dotfiles.</strong> It skips a template that renders empty, and the skip happens before that dotfile's pre-actions (<code>installer.py</code>, the empty check before <code>_write</code>); post-actions run only for dotfiles that were installed. Symlinked dotfiles (<code>link: link</code>) never check it.</li>
+<li><strong>Built-in helpers.</strong> Templates and actions can use <code>_dotdrop_cfgpath</code> (the config path) and a <code>dirname()</code> helper (<code>jhelpers.py</code>).</li>
+<li><strong>The committed wrapper is outdated.</strong> The repo's <code>dotdrop.sh</code> is an older copy of <code>dotdrop/dotdrop.sh</code>. Upstream's current wrapper adds <code>DOTDROP_VIRTUALENV</code> support and Python detection, and keeps any existing <code>PYTHONPATH</code>. <code>dotdrop/bootstrap.sh</code> copies upstream's wrapper into place and, since <code>config.yaml</code> exists, does nothing else.</li>
+<li><strong><code>uv run</code> works with the unmodified wrapper.</strong> <code>uv run --no-project --with-requirements dotdrop/requirements.txt</code> puts its own <code>python3</code>, with the requirements installed, first on PATH. The wrapper's <code>python3</code> lookup finds it even when a conda environment is active, which was tested on this host.</li>
+<li><strong>No platform assumptions</strong> (from <a href="http://AGENTS.html">AGENTS.md</a>). Root may be unavailable. Outside the <code>admin</code> role, nothing may assume <code>apt</code>, <code>dpkg</code> or systemd.</li>
+</ol>
+<h2 id="approaches-considered">Approaches considered</h2>
+<p><strong>A. Installers as dotdrop actions in <code>setup_actions.yaml</code>.</strong> Rejected, for three reasons:</p>
+<ul>
+<li>The install logic would be shell code embedded in YAML and passed through dotdrop's Jinja.</li>
+<li>It cannot be run or tested without dotdrop.</li>
+<li>It cannot bootstrap uv, which dotdrop itself needs in order to run.</li>
+</ul>
+<p><strong>B. A standalone installer, with dotdrop deploying only dotfiles.</strong> Rejected, because it takes two commands per update and defines each host's roles twice (once as installer flags, once as dotdrop profiles).</p>
+<p><strong>C. A standalone installer called by one profile action per role profile. Chosen.</strong></p>
+<ul>
+<li>It keeps one command for day-to-day use.</li>
+<li>A host's roles are defined once, in <code>config.yaml</code>.</li>
+<li>The install logic lives in a bash script that can be run, dry-run and linted on its own.</li>
+</ul>
+<p>Simple post-install configuration that depends on a deployed dotfile stays as dotfile actions in dotdrop: plugin installation for vim and tmux, and nbdime's git integration.</p>
+<p><strong>Getting dotdrop the right PATH and Python.</strong> dotdrop needs <code>~/.cargo/bin</code>, <code>~/.pixi/bin</code>, <code>~/.local/bin</code> and <code>~/bin</code> on its PATH (constraint 5), and it needs its Python requirements. Two ways were considered:</p>
+<ul>
+<li><em>Modify <code>dotdrop.sh</code> to set both.</em> Rejected. The wrapper would drift from upstream, and <code>bootstrap.sh</code> would overwrite the changes.</li>
+<li><em>Keep upstream's wrapper and pass PATH and <code>uv run</code> from the outside. Chosen.</em> For the first run, the README gives the commands to run by hand. Every later run uses the <code>dotdrop</code> alias, which contains them.</li>
+</ul>
+<h2 id="design">Design</h2>
+<h3 id="files">Files</h3>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>setup/install.sh</code></td>
+<td>New. The entry point: parses flags, sets PATH, detects root and <code>apt</code>, defines the method functions, sources one role file per <code>--role</code>, and prints a summary.</td>
+</tr>
+<tr>
+<td><code>setup/roles/terminal.sh</code>, <code>compute.sh</code>, <code>admin.sh</code></td>
+<td>New. Role contents, with one declarative line per tool.</td>
+</tr>
+<tr>
+<td><code>setup/setup_actions.yaml</code></td>
+<td>Replaced. It keeps one pre-action, <code>role-install</code>, plus the three post-actions <code>vim-plug-setup</code>, <code>tmux-tpm-setup</code> and <code>nbdime-vcs-setup</code>. Each post-action is guarded on its tool being present and tolerates failure.</td>
+</tr>
+<tr>
+<td><code>setup/apt_pkglist</code>, <code>cargo_pkglist</code>, <code>pip_pkglist</code></td>
+<td>Deleted. Their contents move into the role files.</td>
+</tr>
+<tr>
+<td><code>config.yaml</code></td>
+<td>Role and host profiles (below). Installer actions are removed from the dotfile entries. Conditional-dotfile settings are added.</td>
+</tr>
+<tr>
+<td><code>dotdrop.sh</code></td>
+<td>Refreshed to upstream's current wrapper by running <code>./dotdrop/bootstrap.sh</code> once, then committed. No local edits.</td>
+</tr>
+<tr>
+<td><code>dotfiles/bash_aliases</code></td>
+<td>The <code>dotdrop</code> alias is changed (below).</td>
+</tr>
+<tr>
+<td><code>dotfiles/bash_profile_public</code></td>
+<td>Remove the <code>DOTDROP_PROFILE</code> default, which exports the literal <code>'debian'</code>. Make sure all four user bin directories are on PATH when they exist; <code>~/.pixi/bin</code> is the one missing today.</td>
+</tr>
+<tr>
+<td><code>system/.bash_profile_template</code></td>
+<td>An <code>export DOTDROP_PROFILE=</code> line, with the available profile names in a comment.</td>
+</tr>
+<tr>
+<td><code>README.md</code>, <code>AGENTS.md</code></td>
+<td>Updated install instructions, layout and known issues.</td>
+</tr>
+</tbody>
+</table>
+<p>Whether the method functions live in <code>install.sh</code> or in a sourced <code>setup/lib.sh</code> is left to the builder.</p>
+<h3 id="installsh-interface"><code>install.sh</code> interface</h3>
+<pre><code class="language-text">setup/install.sh --init                     # fresh host: check prerequisites, install uv
+setup/install.sh --role ROLE [--role ROLE]  # install everything missing for the given roles
+setup/install.sh --role ROLE --dry-run      # print each tool, its status, and the method that would install it
+setup/install.sh --upgrade                  # cargo install-update -a; pixi global update; uv tool upgrade --all
+setup/install.sh ... --soft-fail            # exit 0 even if some tools failed (used by dotdrop)
+</code></pre>
+<p><strong>Failure handling.</strong> One tool's failure never stops the run. At the end, <code>install.sh</code> prints one summary line per role, giving counts of tools installed, already present, skipped and failed, and then names each failed tool. Run on its own, it exits non-zero if any tool failed. The dotdrop action passes <code>--soft-fail</code>, because a non-zero exit would abort the entire dotdrop install (constraint 2).</p>
+<p><strong><code>--init</code>.</strong> This makes a fresh host ready to run dotdrop, and does as little as possible:</p>
+<ol>
+<li>It checks for <code>git</code>, for <code>curl</code> or <code>wget</code>, and for a C compiler and linker (<code>cc</code>). It fails on a missing download tool or git. It only warns about <code>cc</code>, which the <code>terminal</code> role's cargo builds will need later.</li>
+<li>It installs uv if uv is not on PATH.</li>
+<li>It prints the remaining first-run commands from the README, with the repo path filled in (see First run).</li>
+</ol>
+<p>It installs nothing else, so it finishes in seconds. Everything else is installed by the role actions on the first <code>dotdrop install</code>.</p>
+<h3 id="environment-set-up-by-installsh">Environment set up by <code>install.sh</code></h3>
+<ul>
+<li><strong>PATH.</strong> Prepend <code>~/.cargo/bin</code>, <code>~/.pixi/bin</code>, <code>~/.local/bin</code> and <code>~/bin</code>, so presence checks see user-space installs from earlier runs even on a host whose shell startup files do not add them yet.</li>
+<li><strong>Transient environments.</strong> Remove <code>$CONDA_PREFIX/bin</code> and <code>$VIRTUAL_ENV/bin</code> from PATH, and unset <code>CONDA_PREFIX</code> and <code>VIRTUAL_ENV</code>. This stops an activated conda environment or venv from counting as &quot;installed&quot; (for example, an env that happens to contain <code>pandoc</code>), and stops it leaking into uv or pixi installs. Under dotdrop, the caller is the <code>uv run</code> environment of constraint 9, so the same cleanup removes that environment's <code>bin</code> directory. The builder confirms which variables <code>uv run</code> sets and which ones <code>uv tool install</code> and <code>pixi global install</code> actually consult.</li>
+<li><strong>Privilege.</strong> If <code>id -u</code> is 0, commands run directly. Otherwise they run through <code>sudo</code>, and only when something is actually missing. If <code>sudo</code> is absent or fails, the <code>admin</code> role reports that it failed and installs nothing.</li>
+<li><strong>Package manager.</strong> <code>apt-get</code> only. On a host without it, the <code>admin</code> role reports that system packages are unsupported and skips them, and the other roles are unaffected.</li>
+</ul>
+<h3 id="method-functions-and-role-files">Method functions and role files</h3>
+<p>A role file is a sequence of calls to the method functions. Each call takes a package name and the following options:</p>
+<ul>
+<li><code>--bin NAME</code>, the executable used for the presence check (default: the package name);</li>
+<li><code>--if TOOL</code>, to install only when <code>TOOL</code> is on PATH;</li>
+<li>extra arguments, passed through to the underlying installer.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Installs with</th>
+<th>Presence check</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>upstream NAME</code></td>
+<td>Official installer script for rustup, pixi or uv</td>
+<td><code>command -v</code></td>
+<td>Each runs with its option to leave shell startup files unmodified. rustup's is <code>--no-modify-path</code>; the builder confirms the pixi and uv equivalents.</td>
+</tr>
+<tr>
+<td><code>cargo_tool</code></td>
+<td><code>cargo install --locked</code></td>
+<td><code>command -v BIN</code></td>
+<td>Ensures rustup first.</td>
+</tr>
+<tr>
+<td><code>pixi_tool</code></td>
+<td><code>pixi global install</code></td>
+<td><code>command -v BIN</code></td>
+<td>Ensures pixi first. Takes <code>--channel</code> arguments.</td>
+</tr>
+<tr>
+<td><code>uv_tool</code></td>
+<td><code>uv tool install</code></td>
+<td><code>command -v BIN</code></td>
+<td>Ensures uv first. Takes <code>--with</code> and <code>--with-executables-from</code> arguments.</td>
+</tr>
+<tr>
+<td><code>sys_pkg</code></td>
+<td><code>apt-get install</code></td>
+<td><code>command -v BIN</code>, or <code>dpkg-query -W</code> for packages without a binary (<code>--bin -</code>)</td>
+<td>Missing packages are batched into one <code>apt-get update</code> plus one install, giving one password prompt. Before batching, it checks that each package has an install candidate (<code>apt-cache policy</code>). A package with none is skipped with a notice, because <code>apt-get install</code> refuses the whole batch if one name cannot be found.</td>
+</tr>
+<tr>
+<td><code>adhoc NAME FUNC</code></td>
+<td>A function defined in <code>install.sh</code></td>
+<td>The function's own check (a file, directory or binary)</td>
+<td>For <a href="http://z.sh">z.sh</a>, tpm and the direnv release binary.</td>
+</tr>
+</tbody>
+</table>
+<p>Because each method installs its own toolchain first, the role order matters in only one case: on an administered host, <code>admin</code> must run before <code>terminal</code>, so the system package wins for the two tools the table gives both a system and a user-space path (direnv and jq). If <code>admin</code> fails, for example because <code>sudo</code> is refused, <code>terminal</code> still installs the user-space versions.</p>
+<p>Role contents, following the approved table (names in comments are the executables used for presence checks):</p>
+<pre><code class="language-bash"><span class="hljs-comment"># setup/roles/terminal.sh</span>
+upstream   rustup
+upstream   pixi
+upstream   uv
+cargo_tool bat
+cargo_tool eza
+cargo_tool fd-find      --bin fd
+cargo_tool ripgrep      --bin rg
+cargo_tool atuin
+cargo_tool cargo-update --bin cargo-install-update
+pixi_tool  pandoc
+pixi_tool  jq                                   <span class="hljs-comment"># fallback; admin installs the system package first</span>
+uv_tool    nbdime
+uv_tool    tldr
+uv_tool    ruff
+uv_tool    pre-commit --with pre-commit-uv
+adhoc      z.sh   install_z                      <span class="hljs-comment"># ~/bin/z.sh, where bashrc already looks</span>
+adhoc      direnv install_direnv_release         <span class="hljs-comment"># fallback; GitHub release binary into ~/.local/bin</span>
+adhoc      tpm    install_tpm --<span class="hljs-keyword">if</span> tmux          <span class="hljs-comment"># git clone into ~/.tmux/plugins/tpm</span>
+</code></pre>
+<pre><code class="language-bash"><span class="hljs-comment"># setup/roles/compute.sh</span>
+pixi_tool mrtrix3 --channel mrtrix3 --channel conda-forge --bin mrconvert
+pixi_tool ants    --bin antsRegistration
+</code></pre>
+<pre><code class="language-bash"><span class="hljs-comment"># setup/roles/admin.sh   (Debian/Ubuntu package names; the builder verifies each on both)</span>
+sys_pkg tree
+sys_pkg rsync
+sys_pkg curl
+sys_pkg wget
+sys_pkg git
+sys_pkg llvm      --bin -
+sys_pkg clang
+sys_pkg tmux
+sys_pkg vim
+sys_pkg apptainer
+sys_pkg flatpak
+sys_pkg snapd     --bin snap
+sys_pkg rclone
+sys_pkg docker.io --bin docker
+sys_pkg direnv
+sys_pkg jq
+uv_tool ansible --with-executables-from ansible-core --bin ansible
+</code></pre>
+<ul>
+<li><strong>apptainer</strong> is in Debian unstable on this host (1.4.5). Whether Debian stable and Ubuntu carry it is unverified. If they don't, the candidate check skips it with a notice.</li>
+<li><strong>vim-plug</strong> has no installer, because <code>dotfiles/vimrc</code> downloads <code>plug.vim</code> itself when it is missing. The <code>vim-plug-setup</code> post-action (<code>vim +PlugInstall +qall</code>) triggers that download.</li>
+<li><strong>Deferred admin items.</strong> VS Code, AppImageLauncher, the docker-ce repository and the service units in <code>system/</code> all need repository or system-file work, so they are left for the deferred work.</li>
+</ul>
+<h3 id="configyaml"><code>config.yaml</code></h3>
+<pre><code class="language-yaml"><span class="hljs-attr">profiles:</span>
+  <span class="hljs-comment"># Roles. admin and compute have no dotfiles of their own, so they are</span>
+  <span class="hljs-comment"># usable only through a host profile that also includes terminal (constraint 3).</span>
+  <span class="hljs-attr">terminal:</span>
+    <span class="hljs-attr">actions:</span> [<span class="hljs-string">role-install</span> <span class="hljs-string">terminal</span>]
+    <span class="hljs-attr">dotfiles:</span> [ <span class="hljs-string">...all</span> <span class="hljs-string">currently</span> <span class="hljs-string">deployed</span> <span class="hljs-string">dotfiles...</span> ]
+  <span class="hljs-attr">compute:</span>
+    <span class="hljs-attr">actions:</span> [<span class="hljs-string">role-install</span> <span class="hljs-string">compute</span>]
+  <span class="hljs-attr">admin:</span>
+    <span class="hljs-attr">actions:</span> [<span class="hljs-string">role-install</span> <span class="hljs-string">admin</span>]
+
+  <span class="hljs-comment"># Hosts. List admin first so system packages take precedence over the</span>
+  <span class="hljs-comment"># user-space fallbacks in terminal.</span>
+  <span class="hljs-attr">workstation:</span> {<span class="hljs-attr">include:</span> [<span class="hljs-string">admin</span>, <span class="hljs-string">terminal</span>, <span class="hljs-string">compute</span>]}
+  <span class="hljs-attr">laptop:</span>      {<span class="hljs-attr">include:</span> [<span class="hljs-string">admin</span>, <span class="hljs-string">terminal</span>]}
+  <span class="hljs-attr">cluster:</span>     {<span class="hljs-attr">include:</span> [<span class="hljs-string">terminal</span>, <span class="hljs-string">compute</span>]}
+  <span class="hljs-comment"># A host with no other role uses `terminal` directly.</span>
+</code></pre>
+<p>The action is defined in <code>setup_actions.yaml</code> as:</p>
+<pre><code class="language-yaml"><span class="hljs-attr">role-install:</span> <span class="hljs-string">&#x27;&quot;<span class="hljs-template-variable">{{@@ dirname(_dotdrop_cfgpath) @@}}</span>/setup/install.sh&quot; --role {0} --soft-fail&#x27;</span>
+</code></pre>
+<p><strong>Profile selection.</strong> The profile comes from <code>DOTDROP_PROFILE</code>, set per host in <code>~/.bash_profile</code>. Hostnames do not work as profile names here, because login nodes that share one home directory have different hostnames. If <code>DOTDROP_PROFILE</code> is unset, dotdrop falls back to the hostname and reports that there are no dotfiles for that profile.</p>
+<p><strong>Profiles removed.</strong> <code>debian</code> and <code>debian_cuda</code> are removed. <code>debian_cuda</code> adds nothing over <code>debian</code> today, and <code>system/profile.d/cuda_bins.sh</code> remains a manual copy. A <code>gpu</code> role can be added later if CUDA setup is automated.</p>
+<p><strong>Dotfile actions.</strong> Installer actions are removed from the dotfile entries:</p>
+<ul>
+<li>from <code>f_bashrc</code>: <code>rust-install</code>, <code>cargo-setup</code>, <code>debian-setup</code>, <code>z-install</code> and <code>tmux-install</code>;</li>
+<li>from <code>f_direnvrc</code>: <code>debian-setup</code>;</li>
+<li>from <code>f_gitconfig</code>: <code>pip-setup</code>;</li>
+<li>from <code>f_tmux.conf</code>: <code>tmux-install</code>.</li>
+</ul>
+<h3 id="conditional-dotfiles">Conditional dotfiles</h3>
+<p>For a dotfile that is useful only when its tool exists:</p>
+<ol>
+<li>Wrap the whole file, header line included, in <code>{%@@ if exists_in_path('TOOL') @@%} ... {%@@ endif @@%}</code>.</li>
+<li>Set <code>link: nolink</code> and <code>ignoreempty: true</code> on its entry.</li>
+</ol>
+<p>When the tool is missing, the file is not deployed and its actions do not run (constraint 6).</p>
+<p>In this phase, the guard applies to:</p>
+<ul>
+<li><code>tmux.conf</code> (on <code>tmux</code>);</li>
+<li><code>direnvrc</code> (on <code>direnv</code>).</li>
+</ul>
+<p>Both are already copied (<code>nolink</code>), so nothing changes in how they are edited.</p>
+<p><code>vimrc</code> and <code>solarized.vim</code> stay symlinked and are always deployed, since they are harmless without vim. Only their <code>vim-plug-setup</code> action is guarded on vim being present. Converting them to copies would mean edits to <code>~/.vimrc</code> no longer reach the repo.</p>
+<p>The remaining dotfiles are unchanged in this phase and are revisited one at a time during the per-config work: <code>condarc</code>, <code>cookiecutterrc</code>, <code>pylintrc</code>, <code>flake8</code> and <code>pycodestyle</code>.</p>
+<h3 id="running-dotdrop">Running dotdrop</h3>
+<p><code>dotdrop.sh</code> stays upstream's wrapper. It keeps <code>git submodule update --init --recursive</code> and <code>git submodule update --remote dotdrop</code> on every run unless <code>DOTDROP_AUTOUPDATE=no</code>, so dotdrop tracks upstream as it does today. The PATH and the Python environment are supplied by whatever calls the wrapper.</p>
+<p><strong>First run</strong> (from the README, also printed by <code>--init</code>):</p>
+<pre><code class="language-bash"><span class="hljs-built_in">export</span> DOTDROP_PROFILE=&lt;profile&gt;
+<span class="hljs-built_in">export</span> PATH=<span class="hljs-string">&quot;<span class="hljs-variable">$HOME</span>/.cargo/bin:<span class="hljs-variable">$HOME</span>/.pixi/bin:<span class="hljs-variable">$HOME</span>/.local/bin:<span class="hljs-variable">$HOME</span>/bin:<span class="hljs-variable">$PATH</span>&quot;</span>
+uv run --no-project --with-requirements dotdrop/requirements.txt ./dotdrop.sh install
+</code></pre>
+<p>The PATH entries may point at directories that do not exist yet. The role actions create them, and the guards that render afterwards find tools in them (constraint 5).</p>
+<p><strong>Later runs</strong> use the alias in <code>dotfiles/bash_aliases</code>, which repeats the PATH prefix and the <code>uv run</code> call:</p>
+<pre><code class="language-bash"><span class="hljs-built_in">alias</span> dotdrop=<span class="hljs-string">&#x27;PATH=&quot;$HOME/.cargo/bin:$HOME/.pixi/bin:$HOME/.local/bin:$HOME/bin:$PATH&quot; uv run --no-project --with-requirements &quot;{{@@ dirname(_dotdrop_cfgpath) @@}}/dotdrop/requirements.txt&quot; &quot;{{@@ dirname(_dotdrop_cfgpath) @@}}/dotdrop.sh&quot;&#x27;</span>
+</code></pre>
+<p>Putting PATH in the alias, as well as in the shell startup files, means the rendered dotfiles never depend on the PATH of the shell that started dotdrop. A run from a non-login shell, or from a compute node whose startup files are not set up yet, still sees every user-space tool. Without it, such a run would silently drop the guarded blocks for tools that are in fact installed.</p>
+<p>Further details:</p>
+<ul>
+<li>The alias no longer bakes in <code>--profile</code> or <code>--cfg</code>.</li>
+<li>The paths resolve to wherever the repo is cloned, so the alias still works if the clone is not at <code>~/dotfiles</code>.</li>
+<li>The alias is wrapped in an <code>exists_in_path('uv')</code> guard, with a plain <code>alias dotdrop='.../dotdrop.sh'</code> as the fallback.</li>
+</ul>
+<h3 id="readme">README</h3>
+<p>Replace the installation section. It follows upstream's submodule quickstart, with <code>uv run</code> taking the place of <code>pip3 install -r dotdrop/requirements.txt --user</code>:</p>
+<ul>
+<li><strong>Requirements:</strong> bash, git, curl or wget, and a C compiler and linker for the cargo builds. Root (Debian or Ubuntu) is needed only for the <code>admin</code> role. Remove python3, pip3 and &quot;root privileges&quot;.</li>
+<li><strong>Steps:</strong>
+<ol>
+<li><code>git clone --recurse-submodules ... ~/dotfiles &amp;&amp; cd ~/dotfiles</code></li>
+<li><code>./dotdrop/bootstrap.sh</code></li>
+<li><code>./setup/install.sh --init</code></li>
+<li><code>cp system/.bash_profile_template ~/.bash_profile</code>, then set <code>DOTDROP_PROFILE</code> in it.</li>
+<li>The three first-run commands above.</li>
+<li>Open a new shell, after which <code>dotdrop install</code> works.</li>
+</ol>
+</li>
+<li><strong>Why step 2:</strong> it refreshes <code>dotdrop.sh</code> to upstream's current wrapper and is otherwise a no-op. When upstream has changed the wrapper since the last commit, it leaves <code>dotdrop.sh</code> modified in <code>git status</code>, just as the submodule autoupdate does for <code>dotdrop</code>.</li>
+<li><strong>Roles and profiles:</strong> add a short table of the roles and host profiles.</li>
+</ul>
+<p><code>AGENTS.md</code> gets matching updates:</p>
+<ul>
+<li>the layout table;</li>
+<li>the actions table (the profile actions become <code>role-install</code>);</li>
+<li>the target-environment note (admin is apt-only; all other roles stay distro-agnostic);</li>
+<li>the replacement of its <code>uv run ... ./dotdrop.sh</code> advice with the alias;</li>
+<li>removal of the known issues this work resolves: the README's root claim, <code>debian-setup</code>, <code>pip-setup</code>, and the <code>DOTDROP_PROFILE</code> quoting bug.</li>
+</ul>
+<h2 id="verification">Verification</h2>
+<ul>
+<li><strong>Lint:</strong> <code>bash -n</code> on every script, and <code>shellcheck</code> if it is available.</li>
+<li><strong>Dry run:</strong> <code>install.sh --role R --dry-run</code> prints the plan for each role on this host without changing anything.</li>
+<li><strong>Idempotence:</strong> run <code>--role terminal</code> twice. The second run reports every tool as present and installs nothing.</li>
+<li><strong>Non-root, multi-distro:</strong> in containers, run <code>terminal</code> and <code>compute</code> as a non-root user without sudo on Debian, Ubuntu and Rocky Linux images.
+<ul>
+<li>conda-forge packages and the upstream binaries each require some minimum glibc version, so also test the oldest RHEL-family release actually in use. CentOS 7, if any cluster still runs it, ships glibc 2.17.</li>
+</ul>
+</li>
+<li><strong>Admin:</strong> in containers, run <code>admin</code> as root (the no-sudo path) on Debian and Ubuntu images.</li>
+<li><strong>dotdrop:</strong>
+<ul>
+<li>check the rendered templates and the alias using the scratch-config workflow in <a href="http://AGENTS.html">AGENTS.md</a>;</li>
+<li>confirm that <code>tmux.conf</code> is not deployed when <code>tmux</code> is absent;</li>
+<li>confirm that the refreshed wrapper runs under the alias.</li>
+</ul>
+</li>
+<li><strong>No unsupervised installs here:</strong> never run <code>dotdrop install</code> or <code>install.sh</code> without <code>--dry-run</code> against this host without the user's go-ahead (see <a href="http://AGENTS.html">AGENTS.md</a>).</li>
+</ul>
+<h2 id="migration-on-existing-hosts">Migration on existing hosts</h2>
+<ul>
+<li>Set <code>DOTDROP_PROFILE</code> in <code>~/.bash_profile</code> to one of the new profiles.</li>
+<li>Tools that are already installed count as present and are left alone. On this host, that includes atuin in <code>~/.atuin/bin</code> (from atuin's own installer) and the tools under <code>~/.cargo/bin</code>.</li>
+</ul>
+<h2 id="deferred-separate-work">Deferred (separate work)</h2>
+<ul>
+<li><strong>Goal 4:</strong> move the <code>.bashrc</code> content into a separately sourced file, including where the user bin PATH entries finally live.</li>
+<li><strong>Per-tool configuration:</strong>
+<ul>
+<li>shell completions and the atuin hook;</li>
+<li>rootless docker;</li>
+<li>the docker-ce and VS Code repositories, and AppImageLauncher;</li>
+<li>ansible collections;</li>
+<li>the <code>system/</code> service units.</li>
+</ul>
+</li>
+<li><strong><code>nbdime-vcs-setup</code>:</strong> <code>nbdime config-git --enable --global</code> writes to <code>~/.gitconfig</code>, which is a symlink into the repo, and <code>dotfiles/gitconfig</code> contains no nbdime sections. During the gitconfig work, check whether git writes through the symlink or replaces it, and settle where nbdime's settings should live.</li>
+</ul>
+<h2 id="left-to-the-builder">Left to the builder</h2>
+<ul>
+<li><strong>Installers:</strong> the exact upstream installer URLs and the options that leave shell startup files unmodified.</li>
+<li><strong>direnv release download:</strong> asset naming, architecture detection (x86_64 and aarch64), and checksum verification where releases provide checksums.</li>
+<li><strong>Package names:</strong> verify each <code>admin</code> package name on current Debian stable and Ubuntu LTS.</li>
+<li><strong>Channel arguments:</strong> confirm the arguments needed for mrtrix3 and ANTs under <code>pixi global install</code>.</li>
+<li><strong>Code layout:</strong> the summary output format, and whether the functions go in one file or two.</li>
+</ul>
+<h2 id="decisions-made-in-review">Decisions made in review</h2>
+<ul>
+<li><strong>Admin is apt-only.</strong> Root is expected only on Debian and Ubuntu hosts. Compute nodes (Rocky, CentOS, RHEL, Debian, Ubuntu) never use the system package manager.</li>
+<li><strong>dotdrop auto-updates.</strong> dotdrop keeps following upstream on every run, <code>dotdrop.sh</code> stays upstream's wrapper, and PATH and <code>uv run</code> are passed in by the README and the alias, without editing the wrapper.</li>
+</ul>
+
+            <script async src="https://cdn.jsdelivr.net/npm/katex-copytex@latest/dist/katex-copytex.min.js"></script>
+            
+        </body>
+        </html>
