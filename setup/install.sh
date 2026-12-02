@@ -126,7 +126,12 @@ run_init() {
   has diff || { echo "prereq diff: missing (needed by dotdrop)"; ok=0; }
   has cc || echo "prereq cc: missing (needed for cargo builds)"
   has make || echo "prereq make: missing (needed for cargo builds)"
-  has perl || echo "prereq perl: missing (needed for cargo builds)"
+  # Modules that the vendored OpenSSL build loads; RHEL ships them outside perl-interpreter.
+  if ! has perl; then
+    echo "prereq perl: missing (needed for cargo builds)"
+  elif ! perl -MFindBin -MIPC::Cmd -MFile::Compare -MFile::Copy -e1 >/dev/null 2>&1; then
+    echo "prereq perl: lacks FindBin, IPC::Cmd, File::Compare or File::Copy (needed for cargo builds)"
+  fi
   [ "$ok" = 1 ] || return 1
   upstream uv || return 1
   cat <<EOF

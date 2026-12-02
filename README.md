@@ -11,7 +11,9 @@ Requirements:
 * git
 * curl or wget
 * `file` and `diff`, which dotdrop requires
-* a C compiler and linker (`cc`), `make` and `perl`, for the `cargo install` builds
+* a C compiler and linker (`cc`), `make` and `perl` with its core modules, for the
+  `cargo install` builds (on RHEL-family systems, the `perl` package: `perl-interpreter`
+  alone lacks modules that the OpenSSL build loads)
 * root (directly or through `sudo`), on Debian or Ubuntu, only for the `admin` role
 
 Everything else installs into your home directory: `~/.cargo/bin` (rustup and

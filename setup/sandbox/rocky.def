@@ -5,6 +5,7 @@ From: rockylinux/rockylinux:9
     # Resemble a typical host, as the README's requirements describe: git, curl, file,
     # diff, and a C compiler with libc headers, make and perl for the cargo builds.
     # Rocky 9 ships curl-minimal, which provides /usr/bin/curl.
-    dnf install -y git gcc make perl-interpreter file diffutils
+    # The full perl package: perl-interpreter alone lacks modules OpenSSL's build loads.
+    dnf install -y git gcc make perl file diffutils
     command -v curl >/dev/null || dnf install -y curl
     dnf clean all

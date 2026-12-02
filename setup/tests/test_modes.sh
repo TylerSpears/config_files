@@ -29,3 +29,10 @@ test_init_warns_about_build_tools() {
   stub cc; stub make; stub perl; run_install --init
   assert_status 0; assert_no_line 'prereq .*'
 }
+# RHEL's perl-interpreter, without the full perl package, lacks modules OpenSSL's Configure loads.
+test_init_warns_about_incomplete_perl() {
+  stub git; stub_fetchers; stub uv; stub cc; stub make; stub perl --exit 2
+  run_install --init
+  assert_status 0; assert_line 'prereq perl: lacks FindBin, IPC::Cmd, File::Compare or File::Copy \(needed for cargo builds\)'
+  assert_called '^perl -MFindBin -MIPC::Cmd -MFile::Compare -MFile::Copy -e1$'
+}
