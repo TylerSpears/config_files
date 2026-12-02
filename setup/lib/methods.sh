@@ -118,7 +118,7 @@ upstream() {
     rustup) sh "$tmp" -y --no-modify-path ;;
     pixi) PIXI_NO_PATH_UPDATE=1 sh "$tmp" ;;
     uv) UV_NO_MODIFY_PATH=1 sh "$tmp" ;;
-    # Prebuilt; picks the static musl build when glibc is too old. Also installs atuin-update.
+    # Prebuilt; picks the static musl build when glibc is too old.
     atuin) ATUIN_NO_MODIFY_PATH=1 ATUIN_INSTALL_DIR=$HOME/.local/bin sh "$tmp" ;;
   esac
   rc=$?

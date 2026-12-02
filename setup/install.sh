@@ -3,7 +3,7 @@
 #
 #   install.sh --init                          check prerequisites and install uv (fresh host)
 #   install.sh --role ROLE [--role ROLE]...    install whatever the roles list and the host lacks
-#   install.sh --upgrade                       upgrade cargo, pixi and uv tools, and atuin
+#   install.sh --upgrade                       upgrade cargo, pixi and uv tools
 #   options: --dry-run (print the plan only), --soft-fail (exit 0 even if a tool failed)
 #
 # A tool already on PATH is never reinstalled or replaced. Role files live in
@@ -161,7 +161,6 @@ run_upgrade() {
   upgrade_one cargo cargo-install-update cargo install-update -a || rc=1
   upgrade_one pixi pixi pixi global update || rc=1
   upgrade_one uv uv uv tool upgrade --all || rc=1
-  upgrade_one atuin atuin-update atuin-update || rc=1
   return "$rc"
 }
 
