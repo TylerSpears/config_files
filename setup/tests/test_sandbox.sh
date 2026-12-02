@@ -5,7 +5,7 @@
 
 sb() { HOME=$REAL_HOME PATH=$REAL_PATH "$REPO/setup/sandbox.sh" "$@"; }
 test_sandbox_isolates_and_copies() {
-  OUT=$(sb debian -- bash -c 'echo "home=$HOME"; test -f ~/dotfiles/setup/install.sh && echo repo-ok; touch /src/x 2>/dev/null || echo src-ro; echo "conda=${CONDA_PREFIX-unset}"; command -v git cc curl >/dev/null && echo prereqs-ok')
+  OUT=$(sb debian -- bash -c 'echo "home=$HOME"; test -f ~/dotfiles/setup/install.sh && echo repo-ok; touch /src/x 2>/dev/null || echo src-ro; echo "conda=${CONDA_PREFIX-unset}"; command -v git cc curl make perl >/dev/null && echo prereqs-ok')
   assert_line "home=/home/$(PATH=$REAL_PATH id -un)"; assert_line repo-ok; assert_line src-ro; assert_line conda=unset; assert_line prereqs-ok
 }
 test_sandbox_bare_lacks_git()   { OUT=$(sb debian --bare -- bash -c 'command -v git || echo no-git'); assert_line no-git; }

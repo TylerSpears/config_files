@@ -84,11 +84,12 @@ upstream_info() {
     rustup) UP_URL=https://sh.rustup.rs UP_CMD=cargo UP_BIN=$HOME/.cargo/bin/cargo ;;
     pixi) UP_URL=https://pixi.sh/install.sh UP_CMD=pixi UP_BIN=$HOME/.pixi/bin/pixi ;;
     uv) UP_URL=https://astral.sh/uv/install.sh UP_CMD=uv UP_BIN=$HOME/.local/bin/uv ;;
+    atuin) UP_URL=https://github.com/atuinsh/atuin/releases/latest/download/atuin-installer.sh UP_CMD=atuin UP_BIN=$HOME/.local/bin/atuin ;;
     *) return 1 ;;
   esac
 }
 
-# upstream NAME: install rustup, pixi or uv with the official installer script,
+# upstream NAME: install rustup, pixi, uv or atuin with the official installer script,
 # leaving shell startup files untouched.
 upstream() {
   local name=$1 tmp rc
@@ -117,6 +118,8 @@ upstream() {
     rustup) sh "$tmp" -y --no-modify-path ;;
     pixi) PIXI_NO_PATH_UPDATE=1 sh "$tmp" ;;
     uv) UV_NO_MODIFY_PATH=1 sh "$tmp" ;;
+    # Prebuilt; picks the static musl build when glibc is too old. Also installs atuin-update.
+    atuin) ATUIN_NO_MODIFY_PATH=1 ATUIN_INSTALL_DIR=$HOME/.local/bin sh "$tmp" ;;
   esac
   rc=$?
   rm -f "$tmp"

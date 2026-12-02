@@ -7,7 +7,7 @@
 # tests replace them with logging stubs.
 
 # Commands linked from the host into $T/sysbin (file and diff because dotdrop requires them). Never add installers or fetchers
-# here (apt-get apt-cache dpkg-query sudo id cargo pixi uv curl wget git tmux vim cc).
+# here (apt-get apt-cache dpkg-query sudo id cargo pixi uv curl wget git tmux vim cc make perl).
 T_SYSBIN_CMDS="bash sh env cat cp mv rm mkdir chmod ln ls grep sed awk tr cut sort head tail
 mktemp dirname basename readlink tee wc uname touch sha256sum file diff"
 

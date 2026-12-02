@@ -21,6 +21,15 @@ test_upstream_installers_get_no_path_edit_env() {
   role_file r <<<$'upstream uv\nupstream pixi'; run_install --role r
   assert_called '^uv-installer UV_NO_MODIFY_PATH=1$'; assert_called '^pixi-installer PIXI_NO_PATH_UPDATE=1$'
 }
+# atuin: the release installer, into ~/.local/bin, with no shell file edits.
+test_upstream_atuin_into_local_bin() {
+  stub_fetchers
+  serve_url atuin-installer.sh <<<'echo "atuin-installer ATUIN_NO_MODIFY_PATH=$ATUIN_NO_MODIFY_PATH ATUIN_INSTALL_DIR=$ATUIN_INSTALL_DIR" >>"$T_CALLS"; mkdir -p "$ATUIN_INSTALL_DIR"; touch "$ATUIN_INSTALL_DIR/atuin"; chmod +x "$ATUIN_INSTALL_DIR/atuin"'
+  role_file r <<<'upstream atuin'; run_install --role r
+  assert_called '^curl https://github\.com/atuinsh/atuin/releases/latest/download/atuin-installer\.sh$'
+  assert_called "^atuin-installer ATUIN_NO_MODIFY_PATH=1 ATUIN_INSTALL_DIR=$HOME/\.local/bin\$"
+  assert_line 'upstream atuin: installed'; assert_file "$HOME/.local/bin/atuin"
+}
 test_failed_download_fails_dependents_only() {
   stub_fetchers; stub uv --creates "$HOME/.local/bin/ruff"
   role_file r <<<$'pixi_tool pandoc\nuv_tool ruff'; run_install --role r --soft-fail

@@ -141,7 +141,7 @@ A role file is a sequence of calls to the method functions. Each call takes a pa
 
 | Function | Installs with | Presence check | Notes |
 | --- | --- | --- | --- |
-| `upstream NAME` | Official installer script for rustup, pixi or uv | `command -v` | Each runs with its option to leave shell startup files unmodified. rustup's is `--no-modify-path`; the builder confirms the pixi and uv equivalents. |
+| `upstream NAME` | Official installer script for rustup, pixi, uv or atuin | `command -v` | Each runs with its option to leave shell startup files unmodified. rustup's is `--no-modify-path`; the builder confirms the pixi and uv equivalents. |
 | `cargo_tool` | `cargo install --locked` | `command -v BIN` | Ensures rustup first. |
 | `pixi_tool` | `pixi global install` | `command -v BIN` | Ensures pixi first. Takes `--channel` arguments. |
 | `uv_tool` | `uv tool install` | `command -v BIN` | Ensures uv first. Takes `--with` and `--with-executables-from` arguments. |
@@ -157,12 +157,12 @@ Role contents, following the approved table (names in comments are the executabl
 upstream   rustup
 upstream   pixi
 upstream   uv
+upstream   atuin                                 # prebuilt release into ~/.local/bin
 cargo_tool bat
 cargo_tool eza
 cargo_tool fd-find      --bin fd
 cargo_tool ripgrep      --bin rg
-cargo_tool atuin
-cargo_tool cargo-update --bin cargo-install-update
+cargo_tool cargo-update --bin cargo-install-update --features vendored-openssl  # builds OpenSSL: needs perl and make, not its headers
 pixi_tool  pandoc
 pixi_tool  jq                                   # fallback; admin installs the system package first
 uv_tool    nbdime
@@ -187,6 +187,10 @@ sys_pkg rsync
 sys_pkg curl
 sys_pkg wget
 sys_pkg git
+sys_pkg make
+sys_pkg perl
+sys_pkg pkg-config
+sys_pkg libssl-dev
 sys_pkg llvm
 sys_pkg clang
 sys_pkg openssh-client
@@ -416,3 +420,4 @@ apptainer exec --containall \
 - **Opening ports is accepted.** Admin hosts get sshd (port 22, password login on) and xrdp (port 3389) running as soon as they are installed.
 - **`apt-get` stays in the scripts.** The apt(8) man page, under "Script usage and differences from other APT tools", says `apt` "may change behavior between versions" and that scripts "should prefer" `apt-get` and `apt-cache`, which "keep backward compatibility as much as possible".
 - **Tests run in an apptainer sandbox** (see Verification).
+- **No cargo build needs OpenSSL headers** (decided 2026-12-02, after the sandbox runs showed atuin and cargo-update failing in `openssl-sys` and fd-find failing without `make`). atuin comes from its release installer (`ATUIN_NO_MODIFY_PATH=1`, `ATUIN_INSTALL_DIR=~/.local/bin`), which falls back to the static musl build on glibc older than 2.39, and `--upgrade` runs its `atuin-update`. cargo-update builds with `--features vendored-openssl`, which needs `perl` and `make`. The cargo build requirements are therefore `cc`, `make` and `perl`, which `--init` reports when missing, and `admin` installs `make`, `perl`, `pkg-config` and `libssl-dev`.

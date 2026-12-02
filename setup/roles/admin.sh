@@ -7,6 +7,10 @@ sys_pkg rsync
 sys_pkg curl
 sys_pkg wget
 sys_pkg git
+sys_pkg make
+sys_pkg perl
+sys_pkg pkg-config
+sys_pkg libssl-dev
 sys_pkg llvm
 sys_pkg clang
 sys_pkg openssh-client

@@ -12,11 +12,22 @@ test_init_installs_uv_and_prints_next_steps() {
 test_init_with_uv_present()     { stub git; stub_fetchers; stub cc; stub uv; run_install --init; assert_line 'upstream uv: present'; assert_not_called '^curl'; }
 test_upgrade_runs_available()   {
   stub cargo; stub cargo-install-update; stub uv; run_install --upgrade
-  assert_called '^cargo install-update -a$'; assert_called '^uv tool upgrade --all$'; assert_line 'upgrade pixi: skipped \(pixi not found\)'; assert_status 0
+  assert_called '^cargo install-update -a$'; assert_called '^uv tool upgrade --all$'; assert_line 'upgrade pixi: skipped \(pixi not found\)'
+  assert_line 'upgrade atuin: skipped \(atuin-update not found\)'; assert_status 0
 }
 # dotdrop refuses to start without file and diff (dependencies_met, diff_command).
 test_init_requires_dotdrop_tools() {
   rm -f "$T/sysbin/file" "$T/sysbin/diff"; stub git; stub_fetchers
   run_install --init
   assert_status 1; assert_line 'prereq file: missing \(needed by dotdrop\)'; assert_line 'prereq diff: missing \(needed by dotdrop\)'; assert_not_called '^curl'
+}
+# atuin comes from its release installer, which also installs its own updater.
+test_upgrade_runs_atuin_updater() { stub atuin-update; run_install --upgrade; assert_called '^atuin-update$'; assert_line 'upgrade atuin: done'; }
+# Warnings only: the cargo builds need make (fd-find) and perl (cargo-update's vendored OpenSSL).
+test_init_warns_about_build_tools() {
+  stub git; stub_fetchers; stub uv
+  run_install --init
+  assert_status 0; assert_line 'prereq make: missing \(needed for cargo builds\)'; assert_line 'prereq perl: missing \(needed for cargo builds\)'
+  stub cc; stub make; stub perl; run_install --init
+  assert_status 0; assert_no_line 'prereq .*'
 }

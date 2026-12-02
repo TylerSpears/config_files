@@ -11,11 +11,11 @@ Requirements:
 * git
 * curl or wget
 * `file` and `diff`, which dotdrop requires
-* a C compiler and linker (`cc`), for the `cargo install` builds
+* a C compiler and linker (`cc`), `make` and `perl`, for the `cargo install` builds
 * root (directly or through `sudo`), on Debian or Ubuntu, only for the `admin` role
 
 Everything else installs into your home directory: `~/.cargo/bin` (rustup and
-cargo), `~/.pixi/bin` (pixi), `~/.local/bin` (uv and uv tools) and `~/bin`.
+cargo), `~/.pixi/bin` (pixi), `~/.local/bin` (uv, uv tools and atuin) and `~/bin`.
 
 To set up a fresh host:
 
@@ -67,9 +67,9 @@ a host profile combines roles.
 
 | Profile | Kind | Contents |
 | --- | --- | --- |
-| `terminal` | role | Every host, no root. rustup, pixi and uv; bat, eza, fd, ripgrep, atuin and cargo-update (cargo); pandoc and jq (pixi); nbdime, tldr, ruff and pre-commit (uv); z.sh, direnv and tpm. Deploys all dotfiles. |
+| `terminal` | role | Every host, no root. rustup, pixi, uv and atuin (official installers); bat, eza, fd, ripgrep and cargo-update (cargo); pandoc and jq (pixi); nbdime, tldr, ruff and pre-commit (uv); z.sh, direnv and tpm. Deploys all dotfiles. |
 | `compute` | role | No root. mrtrix3 and ANTs (pixi). |
-| `admin` | role | Root, Debian or Ubuntu. System packages through `apt-get`, and ansible (uv). |
+| `admin` | role | Root, Debian or Ubuntu. System packages through `apt-get`, including the build tools `make`, `perl`, `pkg-config` and `libssl-dev`, and ansible (uv). |
 | `cluster` | host | `terminal` + `compute` |
 | `laptop` | host | `admin` + `terminal` |
 | `workstation` | host | `admin` + `terminal` + `compute` |
@@ -88,7 +88,7 @@ on ports 22 (password login enabled) and 3389.
 * `DOTFILES_SKIP_ROLES=1 dotdrop install` redeploys the dotfiles without running
   the installers.
 * `setup/install.sh --role terminal --dry-run` shows what a role would install.
-* `setup/install.sh --upgrade` upgrades the cargo, pixi and uv tools.
+* `setup/install.sh --upgrade` upgrades the cargo, pixi and uv tools, and atuin.
 
 ### Migrating an existing host
 

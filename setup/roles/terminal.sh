@@ -4,12 +4,12 @@
 upstream   rustup
 upstream   pixi
 upstream   uv
+upstream   atuin                                 # prebuilt release into ~/.local/bin
 cargo_tool bat
 cargo_tool eza
 cargo_tool fd-find      --bin fd
 cargo_tool ripgrep      --bin rg
-cargo_tool atuin
-cargo_tool cargo-update --bin cargo-install-update
+cargo_tool cargo-update --bin cargo-install-update --features vendored-openssl  # builds OpenSSL: needs perl and make, not its headers
 pixi_tool  pandoc
 pixi_tool  jq                                   # fallback; admin installs the system package first
 uv_tool    nbdime
