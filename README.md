@@ -90,7 +90,9 @@ on ports 22 (password login enabled) and 3389.
 * `DOTFILES_SKIP_ROLES=1 dotdrop install` redeploys the dotfiles without running
   the installers.
 * `setup/install.sh --role terminal --dry-run` shows what a role would install.
-* `setup/install.sh --upgrade` upgrades the cargo, pixi and uv tools.
+* `setup/install.sh --upgrade` updates the Rust toolchain (`rustup update`), the
+  cargo, pixi and uv tools, and atuin (`atuin update`, only for an atuin that its
+  own installer installed).
 
 ### Migrating an existing host
 

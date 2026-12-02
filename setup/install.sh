@@ -3,7 +3,7 @@
 #
 #   install.sh --init                          check prerequisites and install uv (fresh host)
 #   install.sh --role ROLE [--role ROLE]...    install whatever the roles list and the host lacks
-#   install.sh --upgrade                       upgrade cargo, pixi and uv tools
+#   install.sh --upgrade                       upgrade the Rust toolchain, cargo, pixi and uv tools, and atuin
 #   options: --dry-run (print the plan only), --soft-fail (exit 0 even if a tool failed)
 #
 # A tool already on PATH is never reinstalled or replaced. Role files live in
@@ -161,11 +161,24 @@ upgrade_one() {
   fi
 }
 
+# atuin update works only for installs by atuin's standalone installer, which
+# leave this receipt; a package manager's atuin is upgraded by that manager.
+upgrade_atuin() {
+  if has atuin && [ ! -f "${XDG_CONFIG_HOME:-$HOME/.config}/atuin/atuin-receipt.json" ]; then
+    echo "upgrade atuin: skipped (not installed by its installer)"
+    return 0
+  fi
+  upgrade_one atuin atuin atuin update
+}
+
 run_upgrade() {
   local rc=0
+  # The toolchain first, so the cargo tools rebuild with it.
+  upgrade_one rustup rustup rustup update || rc=1
   upgrade_one cargo cargo-install-update cargo install-update -a || rc=1
   upgrade_one pixi pixi pixi global update || rc=1
   upgrade_one uv uv uv tool upgrade --all || rc=1
+  upgrade_atuin || rc=1
   return "$rc"
 }
 

@@ -13,7 +13,29 @@ test_init_with_uv_present()     { stub git; stub_fetchers; stub cc; stub uv; run
 test_upgrade_runs_available()   {
   stub cargo; stub cargo-install-update; stub uv; run_install --upgrade
   assert_called '^cargo install-update -a$'; assert_called '^uv tool upgrade --all$'; assert_line 'upgrade pixi: skipped \(pixi not found\)'
-  assert_no_line 'upgrade atuin.*'; assert_status 0
+  assert_line 'upgrade rustup: skipped \(rustup not found\)'; assert_line 'upgrade atuin: skipped \(atuin not found\)'; assert_status 0
+}
+# The toolchain first, so the cargo tools rebuild with it.
+test_upgrade_updates_rustup_first() {
+  stub rustup; stub cargo; stub cargo-install-update; run_install --upgrade
+  assert_line 'upgrade rustup: done'; assert_status 0
+  [ "$(grep -E '^(rustup update|cargo install-update -a)$' "$T_CALLS")" = $'rustup update\ncargo install-update -a' ] ||
+    fail "rustup update did not run once, before cargo install-update"
+}
+# atuin update works only for installs by atuin's standalone installer, which leave a receipt.
+test_upgrade_runs_atuin_update_with_receipt() {
+  stub atuin; mkdir -p "$HOME/.config/atuin"; touch "$HOME/.config/atuin/atuin-receipt.json"
+  run_install --upgrade
+  assert_called '^atuin update$'; assert_line 'upgrade atuin: done'; assert_status 0
+}
+test_upgrade_skips_atuin_without_receipt() {
+  stub atuin; run_install --upgrade
+  assert_not_called '^atuin'; assert_line 'upgrade atuin: skipped \(not installed by its installer\)'; assert_status 0
+}
+test_upgrade_finds_atuin_receipt_under_xdg_config_home() {
+  stub atuin; mkdir -p "$T/xdg/atuin"; touch "$T/xdg/atuin/atuin-receipt.json"
+  XDG_CONFIG_HOME=$T/xdg run_install --upgrade
+  assert_called '^atuin update$'
 }
 # dotdrop refuses to start without file and diff (dependencies_met, diff_command).
 test_init_requires_dotdrop_tools() {

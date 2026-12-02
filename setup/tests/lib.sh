@@ -23,7 +23,7 @@ t_setup() {
     p=$(PATH=$REAL_PATH command -v "$c") && ln -s "$p" "$T/sysbin/$c"
   done
   PATH=$T/stubs:$T/sysbin
-  unset CONDA_PREFIX VIRTUAL_ENV DOTDROP_PROFILE DOTFILES_SKIP_ROLES
+  unset CONDA_PREFIX VIRTUAL_ENV DOTDROP_PROFILE DOTFILES_SKIP_ROLES XDG_CONFIG_HOME
   DOTFILES_ROLES_DIR=$T/roles
   T_CALLS=$T/calls.log
   : >"$T_CALLS"
