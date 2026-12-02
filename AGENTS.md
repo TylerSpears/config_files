@@ -78,6 +78,12 @@ setup/sandbox.sh debian --root -- ...   # uid 0 and a throwaway root filesystem,
 setup/sandbox.sh debian --bare -- ...   # base image without git, curl or a compiler
 ```
 
+Images are cached in `${XDG_CACHE_HOME:-~/.cache}/dotfiles-sandbox/`. `DISTRO.sif` is built (`apptainer build --fakeroot`) from `setup/sandbox/DISTRO.def` on first use, and rebuilt automatically whenever the `.def` file is newer. `DISTRO-bare.sif` is pulled from Docker Hub. The base tags (`debian:stable`, `ubuntu:latest`, `rockylinux/rockylinux:9`) move over time, so to rebuild an image on the current base, delete its `.sif` and run any sandbox command:
+
+```bash
+rm ~/.cache/dotfiles-sandbox/rocky.sif && setup/sandbox.sh rocky -- true
+```
+
 Profile actions run `role-install <role>`, that is `setup/install.sh --role <role> --soft-fail`; `DOTFILES_SKIP_ROLES=1` turns them into no-ops:
 
 | Command | Dotfile actions | Profile actions (`role-install`) |
