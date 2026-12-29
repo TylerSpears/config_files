@@ -100,6 +100,64 @@ The old `debian` and `debian_cuda` profiles no longer exist. Set
 `DOTDROP_PROFILE` in `~/.bash_profile` to one of the profiles above. Tools that
 are already installed count as present and are left alone.
 
+### Trusting an extra CA certificate (manual)
+
+On a network that inspects TLS, tools reject connections until they trust the
+proxy's root CA. Nothing in this repo installs one. With root, add the
+certificate to the system store (`update-ca-certificates` on Debian and Ubuntu,
+`update-ca-trust` on RHEL-family systems). Without root, most command-line
+tools can trust it through environment variables that add to the system roots
+rather than replace them. Set them only on hosts that need them, in
+`~/.bash_profile`.
+
+1. Put each certificate, in PEM format and one per file, in a directory, check
+   what you are about to trust, and create the hash links that OpenSSL looks up:
+
+   ```bash
+   mkdir -p ~/.certs && cp proxy-root.crt ~/.certs/
+   openssl x509 -in ~/.certs/proxy-root.crt -noout -subject -fingerprint -sha256 -enddate
+   openssl rehash ~/.certs
+   ```
+
+2. Add to `~/.bash_profile`, then start a new login shell:
+
+   ```bash
+   # The system's directory of hash-named certificate links must come first:
+   # uv and pixi trust only the listed directories. Debian and Ubuntu:
+   # /etc/ssl/certs. RHEL-family: /etc/pki/ca-trust/extracted/pem/directory-hash.
+   export SSL_CERT_DIR="/etc/ssl/certs:$HOME/.certs"
+   export GIT_SSL_CAPATH="$HOME/.certs"                     # git ignores SSL_CERT_DIR
+   export NODE_EXTRA_CA_CERTS="$HOME/.certs/proxy-root.crt" # so does Node; one file
+   ```
+
+   For several certificates, point `NODE_EXTRA_CA_CERTS` at one file that
+   concatenates them, kept outside `~/.certs` (`openssl rehash` skips files
+   holding more than one certificate).
+
+3. Check that public sites still verify as well as the proxied ones, for example
+   `curl -sSI https://pypi.org | head -1` and
+   `git ls-remote https://github.com/git/git HEAD`.
+
+Tested on Debian with curl, Python (system and conda), Go programs, git, Node,
+uv, pixi, rustup and cargo. Limits:
+
+* cargo cannot read a list in `SSL_CERT_DIR` and then ignores `~/.certs`. Give it
+  the single directory per command: `SSL_CERT_DIR="$HOME/.certs" cargo install ...`.
+  A single directory there is safe for cargo, but not for uv and pixi, which
+  then lose the system roots. So a `dotdrop install` behind the proxy cannot
+  build the cargo tools; install them with that override.
+* Programs with their own bundle are not covered: Python code using `requests`
+  (its `certifi` bundle) and conda, which have only settings that replace their
+  bundle.
+* Programs started from the desktop do not read the bash startup files.
+* Browsers: import the certificate by hand, in Firefox under Settings, Privacy &
+  Security, Certificates, View Certificates, Authorities (trust it to identify
+  websites), and in Chromium under its security settings, Manage certificates.
+
+To remove a certificate, delete its file from `~/.certs`, run
+`openssl rehash ~/.certs` again (it removes the stale link), and remove it from
+the browsers by hand.
+
 ## Special Thanks
 
 These configurations were largely taken from or based on the work of others, and I will do my best to give credit where credit is due. So, special thanks to:

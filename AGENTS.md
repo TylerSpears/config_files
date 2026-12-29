@@ -31,6 +31,7 @@ When editing, ask before deleting something whose purpose is unclear, rather tha
 | `setup/setup_actions.yaml` | dotdrop actions: the `role-install` pre-action and post-install config actions (vim-plug, tpm plugins, nbdime) |
 | `setup/sandbox.sh`, `setup/sandbox/` | apptainer sandbox for real install tests, with one definition file per distro |
 | `setup/tests/` | Test runner, hermetic harness, test files, and `render.sh` |
+| `docs/superpowers/specs/` | Design records explaining `setup/`; read before changing it |
 | `system/` | Root-level files copied by hand, not managed by dotdrop: `.bash_profile_template`, `profile.d/cuda_bins.sh`, a syncthing systemd unit, and apt sources |
 | `cheat_sheet.md` | Notes on dotdrop template syntax and git ignore conventions |
 | `storage/`, `git_files/` | Legacy (see above) |
